@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SRI RR ONLINE SERVICES logo">
+  <title>SRI RR ONLINE SERVICES</title>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0066ff"/>
+      <stop offset="38%" stop-color="#764ba2"/>
+      <stop offset="72%" stop-color="#e91e63"/>
+      <stop offset="100%" stop-color="#ff7f00"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffe66d"/>
+      <stop offset="100%" stop-color="#ffb300"/>
+    </linearGradient>
+  </defs>
+  <!-- badge -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="8"/>
+  <!-- document -->
+  <g>
+    <path d="M150 96 h150 l62 62 v258 a22 22 0 0 1 -22 22 H150 a22 22 0 0 1 -22 -22 V118 a22 22 0 0 1 22 -22 z"
+          fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-opacity="0.55" stroke-width="7"/>
+    <path d="M300 96 v62 h62" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="7" stroke-linejoin="round"/>
+  </g>
+  <!-- conversion arrows (circular) -->
+  <g fill="none" stroke="url(#gold)" stroke-width="26" stroke-linecap="round">
+    <path d="M150 176 A118 118 0 0 1 348 150"/>
+    <path d="M362 336 A118 118 0 0 1 164 362"/>
+  </g>
+  <g fill="#ffb300">
+    <path d="M372 104 l14 66 -64 -22 z"/>
+    <path d="M140 408 l-14 -66 64 22 z"/>
+  </g>
+  <!-- SR monogram -->
+  <text x="256" y="316" text-anchor="middle"
+        font-family="Arial Black, Arial, Helvetica, sans-serif"
+        font-size="158" font-weight="900" letter-spacing="-4"
+        fill="#ffffff" stroke="#3b1d6e" stroke-opacity="0.25" stroke-width="3">SR</text>
+  <!-- online dot -->
+  <circle cx="392" cy="392" r="34" fill="#00c853" stroke="#ffffff" stroke-width="10"/>
+</svg>

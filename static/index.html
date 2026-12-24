@@ -1,6 +1,8 @@
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SRI RR ONLINE SERVICES</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<link rel="apple-touch-icon" href="/static/logo.svg">
 <style>
 @keyframes flash{from{opacity:1}to{opacity:.2}}
 body{font-family:Arial;text-align:center;padding:20px;background:linear-gradient(135deg,#667eea,#764ba2,#f093fb);min-height:100vh;color:white;margin:0;box-sizing:border-box}
@@ -17,9 +19,21 @@ input{font-size:18px;padding:12px;margin:6px;width:85%;border-radius:12px;border
 table{width:100%;border-collapse:collapse;background:white;color:#222}
 td,th{border:1px solid #ccc;padding:8px;font-size:15px}
 .small{font-size:14px}
+.banner-top{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
+.logo{width:112px;height:112px;border-radius:24px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+@media(max-width:520px){.logo{width:84px;height:84px}}
+.pw-wrap{position:relative;display:inline-block;width:85%;max-width:460px;margin:6px;vertical-align:middle}
+.pw-wrap input{width:100%;margin:0;box-sizing:border-box;padding-right:96px}
+.pw-wrap.pw-inline{width:200px;max-width:90%}
+.pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:#764ba2;color:#fff;
+ font-size:15px;font-weight:bold;padding:9px 13px;border-radius:10px;cursor:pointer;min-height:40px}
+.pw-toggle:active{background:#5a3680}
 </style></head><body>
 <div class="banner">
-  <div class="title">SRI RR ONLINE SERVICES</div>
+  <div class="banner-top">
+    <img class="logo" src="/static/logo.svg" alt="SRI RR ONLINE SERVICES logo">
+    <div class="title">SRI RR ONLINE SERVICES</div>
+  </div>
   <div style="font-size:24px;color:#333;font-weight:bold">CHITTOOR</div>
   <div style="font-size:30px;color:#764ba2;font-weight:900">R SOMASEKHAR REDDY</div>
   <div style="font-size:34px;color:#ff6b6b;font-weight:900">8886788800 (WhatsApp Only)</div>
@@ -27,7 +41,7 @@ td,th{border:1px solid #ccc;padding:8px;font-size:15px}
 <div id="loginBox" class="card">
   <h2>Retailer / Admin Login</h2>
   <input id="username" placeholder="Username" autocomplete="username"><br>
-  <input id="password" type="password" placeholder="Password" autocomplete="current-password"><br>
+  <span class="pw-wrap"><input id="password" type="password" placeholder="Password" autocomplete="current-password"><button type="button" class="pw-toggle" aria-label="Show password" onclick="togglePw('password',this)">👁 Show</button></span><br>
   <button class="btn" style="background:#00aa00" onclick="login()">Login</button>
   <div id="loginError" style="color:red"></div>
 </div>
@@ -46,7 +60,7 @@ td,th{border:1px solid #ccc;padding:8px;font-size:15px}
   <div id="adminBox" style="display:none;background:rgba(255,255,255,.95);color:#222;border-radius:20px;padding:20px;margin:15px">
     <h2>Admin Panel — Create Retailer</h2>
     <input id="rUsername" placeholder="Retailer username" style="width:200px">
-    <input id="rPassword" placeholder="Retailer password" style="width:200px">
+    <span class="pw-wrap pw-inline"><input id="rPassword" type="password" placeholder="Retailer password" autocomplete="new-password"><button type="button" class="pw-toggle" aria-label="Show retailer password" onclick="togglePw('rPassword',this)">👁 Show</button></span>
     <input id="rName" placeholder="Shop / person name" style="width:200px">
     <input id="rPhone" placeholder="Phone" style="width:160px">
     <input id="rPoints" type="number" placeholder="Opening points" style="width:150px">
@@ -68,8 +82,8 @@ td,th{border:1px solid #ccc;padding:8px;font-size:15px}
   </div>
   <div class="card">
     <h3>Change My Password</h3>
-    <input id="oldPw" type="password" placeholder="Old password"><br>
-    <input id="newPw" type="password" placeholder="New password"><br>
+    <span class="pw-wrap"><input id="oldPw" type="password" placeholder="Old password" autocomplete="current-password"><button type="button" class="pw-toggle" aria-label="Show old password" onclick="togglePw('oldPw',this)">👁 Show</button></span><br>
+    <span class="pw-wrap"><input id="newPw" type="password" placeholder="New password" autocomplete="new-password"><button type="button" class="pw-toggle" aria-label="Show new password" onclick="togglePw('newPw',this)">👁 Show</button></span><br>
     <button class="btn" style="background:#764ba2" onclick="changePassword()">Change Password</button>
     <div id="pwMsg"></div>
   </div>

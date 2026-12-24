@@ -35,6 +35,14 @@ function enterApp(){
   $("who").textContent=me.name||me.username;showPoints(me.points);
   if(me.role==="admin"){$("adminBox").style.display="block";loadAdmin();}
 }
+function togglePw(id,btn){
+  const inp=$(id);if(!inp)return;
+  const show=inp.type==="password";
+  inp.type=show?"text":"password";
+  if(btn){btn.textContent=show?"🙈 Hide":"👁 Show";
+    btn.setAttribute("aria-label",(show?"Hide ":"Show ")+"password");}
+  inp.focus();
+}
 function toggleQR(){const q=$("qrBox");q.style.display=q.style.display==="none"?"block":"none";}
 async function changePassword(){
   try{await api("/api/change-password",{old_password:$("oldPw").value,new_password:$("newPw").value});
