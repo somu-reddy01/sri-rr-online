@@ -1,5 +1,9 @@
-const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"]];
-const queues={DL:[],RC:[],RC2:[],RC3:[],ABHA:[],VOTER:[]};
+const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],
+["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"]];
+const MODE_HINTS={IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
+IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF"};
+const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF"]);
+const queues={DL:[],RC:[],RC2:[],RC3:[],ABHA:[],VOTER:[],IMG_TEXT:[],IMG_PDF:[],PDF_DOC:[]};
 let me=null,pendingMode="DL",pendingReplace=true,busy=false;
 const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
@@ -8,6 +12,7 @@ $("converters").innerHTML=MODES.map(([m,label])=>
  `<div><button class="btn choose" onclick="pick('${m}',true)">Choose File</button>`+
  `<button class="btn add" onclick="pick('${m}',false)">Add File</button><br>`+
  `<button class="btn convert" onclick="convertOne('${m}')">${label}</button>`+
+ (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
  `<div id="list-${m}"></div></div>`).join("");
 
 async function api(path,body){
@@ -70,12 +75,17 @@ async function resetPw(id){
   catch(e){alert(e.message);}
 }
 // ---- converter (same crops as the offline app) ----
-function pick(mode,replace){pendingMode=mode;pendingReplace=replace;fileInput.value="";fileInput.click();}
+function pick(mode,replace){pendingMode=mode;pendingReplace=replace;fileInput.value="";
+  fileInput.accept=IMAGE_MODES.has(mode)?"image/*":".pdf,application/pdf";fileInput.click();}
 fileInput.addEventListener("change",()=>{
-  const files=[...fileInput.files].filter(x=>/\.pdf$/i.test(x.name)||x.type==="application/pdf");
+  const wantImage=IMAGE_MODES.has(pendingMode);
+  const files=[...fileInput.files].filter(x=>wantImage
+    ?(x.type.startsWith("image/")||/\.(jpe?g|png|webp|bmp|gif)$/i.test(x.name))
+    :(/\.pdf$/i.test(x.name)||x.type==="application/pdf"));
   if(pendingReplace)queues[pendingMode]=files;else queues[pendingMode].push(...files);
   fileInput.value="";renderLists();
-  statusEl.textContent=files.length?pendingMode+": "+queues[pendingMode].length+" file(s) ready":"No PDF selected";
+  statusEl.textContent=files.length?pendingMode+": "+queues[pendingMode].length+" file(s) ready"
+    :(wantImage?"No image selected":"No PDF selected");
 });
 function renderLists(){for(const [m] of MODES)$("list-"+m).innerHTML=queues[m].map(x=>esc(x.name)).join("<br>");}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -120,7 +130,187 @@ async function chargeOne(mode){
   const d=await api("/api/convert/charge",{mode}); // server deducts exactly 1 point
   me.points=d.points;showPoints(d.points);
 }
+// ---- new converters: Image to Text, Image to PDF, PDF to Document ----
+async function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  await sleep(400);URL.revokeObjectURL(url);
+}
+const baseName=name=>name.replace(/\.[^.]+$/,"");
+function loadImageFile(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);const img=new Image();
+    img.onload=()=>resolve({img,url,width:img.naturalWidth,height:img.naturalHeight});
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error(file.name+": image open avvaledu / invalid image"));};
+    img.src=url;
+  });
+}
+function imageToCanvas(loaded,maxSide){
+  const scale=Math.min(1,(maxSide||4000)/Math.max(loaded.width,loaded.height));
+  const c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(loaded.width*scale));c.height=Math.max(1,Math.round(loaded.height*scale));
+  const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(loaded.img,0,0,c.width,c.height);return c;
+}
+let tesseractPromise=null;
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(!tesseractPromise)tesseractPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload=()=>window.Tesseract?resolve(window.Tesseract)
+      :reject(new Error("OCR library load avvaledu. Internet check chesi malli try cheyyi. Points deduct avvaledu."));
+    s.onerror=()=>{tesseractPromise=null;
+      reject(new Error("OCR library load avvaledu. Internet check chesi malli try cheyyi. Points deduct avvaledu."));};
+    document.head.appendChild(s);
+  });
+  return tesseractPromise;
+}
+function copyOcrText(){
+  const t=$("ocrText");t.select();
+  if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(()=>statusEl.textContent="Text copied!");
+  else{document.execCommand("copy");statusEl.textContent="Text copied!";}
+}
+async function convertImageToText(){
+  const files=[...queues.IMG_TEXT];
+  if(!files.length){statusEl.textContent="Choose File first for Image to Text";return false;}
+  statusEl.textContent="OCR library loading... (first time internet kavali)";
+  const Tesseract=await loadTesseract(); // load BEFORE charging: CDN fail = no charge
+  for(const file of files){
+    statusEl.textContent="Reading text (OCR): "+file.name+" ...";
+    const loaded=await loadImageFile(file); // validate image before charging
+    let text="";
+    try{
+      const canvas=imageToCanvas(loaded,3500);
+      const result=await Tesseract.recognize(canvas,"eng+tel",{logger:m=>{
+        if(m.status==="recognizing text")
+          statusEl.textContent="Reading text (OCR): "+file.name+" "+Math.round((m.progress||0)*100)+"%";
+      }});
+      text=(result.data.text||"").trim();
+    }finally{URL.revokeObjectURL(loaded.url);}
+    if(!text)throw new Error(file.name+": text kanipinchaledu. Clear, straight photo try cheyyi. Points deduct avvaledu.");
+    await chargeOne("IMG_TEXT"); // charge only after OCR succeeded, before delivering text
+    $("ocrBox").style.display="block";
+    $("ocrText").value=($("ocrText").value?$("ocrText").value+"\n\n":"")+"--- "+file.name+" ---\n"+text;
+    await downloadBlob(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}),baseName(file.name)+".txt");
+    queues.IMG_TEXT=queues.IMG_TEXT.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+// __PDF_BUILDER_START__
+// Pure PDF builder (no DOM): pages = [{jpeg:Uint8Array,width,height}] image pixel size.
+// One image per A4 page (landscape page for landscape images), fit inside margins, centred.
+function buildImagesPdf(pages){
+  const enc=new TextEncoder();const chunks=[];let length=0;const offsets=[];
+  const push=data=>{const b=typeof data==="string"?enc.encode(data):data;chunks.push(b);length+=b.length;};
+  const obj=(num,body)=>{offsets[num]=length;push(num+" 0 obj\n");push(body);push("\nendobj\n");};
+  push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+  const pageNums=pages.map((_,i)=>3+i*3);
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids ["+pageNums.map(n=>n+" 0 R").join(" ")+"] /Count "+pages.length+" >>");
+  pages.forEach((p,i)=>{
+    const landscape=p.width>p.height;
+    const pageW=landscape?841.89:595.28,pageH=landscape?595.28:841.89,margin=36;
+    const scale=Math.min((pageW-margin*2)/p.width,(pageH-margin*2)/p.height);
+    const w=(p.width*scale).toFixed(2),h=(p.height*scale).toFixed(2);
+    const x=((pageW-w)/2).toFixed(2),y=((pageH-h)/2).toFixed(2);
+    const pageNum=pageNums[i],contentNum=pageNum+1,imageNum=pageNum+2;
+    obj(pageNum,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pageW+" "+pageH+"] "+
+      "/Resources << /XObject << /Im"+i+" "+imageNum+" 0 R >> >> /Contents "+contentNum+" 0 R >>");
+    const content="q "+w+" 0 0 "+h+" "+x+" "+y+" cm /Im"+i+" Do Q";
+    obj(contentNum,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+    offsets[imageNum]=length;
+    push(imageNum+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+p.width+" /Height "+p.height+
+      " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+p.jpeg.length+" >>\nstream\n");
+    push(p.jpeg);push("\nendstream\nendobj\n");
+  });
+  const total=3+pages.length*3;const xrefAt=length;
+  push("xref\n0 "+total+"\n0000000000 65535 f \n");
+  for(let n=1;n<total;n++)push(String(offsets[n]).padStart(10,"0")+" 00000 n \n");
+  push("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xrefAt+"\n%%EOF\n");
+  const out=new Uint8Array(length);let at=0;
+  for(const c of chunks){out.set(c,at);at+=c.length;}
+  return out;
+}
+// __PDF_BUILDER_END__
+async function convertImageToPdf(){
+  const files=[...queues.IMG_PDF];
+  if(!files.length){statusEl.textContent="Choose File first for Image to PDF";return false;}
+  // validate + prepare every image first, so a bad image never eats points
+  const pages=[];
+  for(const file of files){
+    statusEl.textContent="Preparing image: "+file.name+" ...";
+    const loaded=await loadImageFile(file);
+    try{
+      const canvas=imageToCanvas(loaded,4000);
+      const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.95));
+      if(!blob)throw new Error(file.name+": image convert avvaledu");
+      pages.push({jpeg:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height});
+    }finally{URL.revokeObjectURL(loaded.url);}
+  }
+  // 1 point per image: check balance up-front so we never charge for a PDF we cannot finish
+  if(me&&me.role!=="admin"&&me.points<files.length)
+    throw Object.assign(new Error("Low points: "+files.length+" image(s) ki "+files.length+
+      " points kavali, balance "+me.points+". Please add points by contacting Mr. Reddy Garu (77999 03222)"),{status:402});
+  for(let i=0;i<files.length;i++)await chargeOne("IMG_PDF");
+  const pdfBytes=buildImagesPdf(pages);
+  const name=files.length===1?baseName(files[0].name)+".pdf":"images.pdf";
+  await downloadBlob(new Blob([pdfBytes],{type:"application/pdf"}),name);
+  queues.IMG_PDF=[];renderLists();
+  return true;
+}
+function pdfPageText(items){
+  let out="",lastY=null;
+  for(const item of items){
+    const y=item.transform?item.transform[5]:null;
+    if(lastY!==null&&y!==null&&Math.abs(y-lastY)>2&&!out.endsWith("\n"))out+="\n";
+    else if(out&&!out.endsWith("\n")&&!out.endsWith(" ")&&item.str&&!item.str.startsWith(" "))out+=" ";
+    out+=item.str||"";
+    if(item.hasEOL&&!out.endsWith("\n"))out+="\n";
+    if(y!==null)lastY=y;
+  }
+  return out.replace(/[ \t]+\n/g,"\n").trim();
+}
+async function convertPdfToDocument(){
+  const files=[...queues.PDF_DOC];
+  if(!files.length){statusEl.textContent="Choose File first for PDF to Document";return false;}
+  for(const file of files){
+    statusEl.textContent="Converting PDF to Document: "+file.name+" ...";
+    const data=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
+    const pageTexts=[];
+    for(let i=1;i<=pdf.numPages;i++){
+      const page=await pdf.getPage(i);
+      const tc=await page.getTextContent();
+      pageTexts.push(pdfPageText(tc.items));
+    }
+    if(pdf.destroy)await pdf.destroy();
+    const fullText=pageTexts.join("\n\n").trim();
+    if(fullText.length<10){
+      queues.PDF_DOC=queues.PDF_DOC.filter(x=>x!==file);renderLists();
+      statusEl.textContent=file.name+": ee PDF lo text ledu (scanned PDF). Page ni image ga chesi Image to Text (OCR) try cheyyi. Points deduct avvaledu.";
+      continue;
+    }
+    await chargeOne("PDF_DOC"); // 1 point per PDF, after text extracted
+    const base=baseName(file.name);
+    const txt=pageTexts.map((t,i)=>"--- Page "+(i+1)+" ---\n"+t).join("\n\n")+"\n";
+    const docHtml="<html xmlns:o='urn:schemas-microsoft-com:office:office' "+
+      "xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'>"+
+      "<title>"+esc(base)+"</title><style>body{font-family:Calibri,Arial;font-size:12pt;line-height:1.5}"+
+      ".pagebreak{page-break-before:always}</style></head><body>"+
+      pageTexts.map((t,i)=>(i?'<div class="pagebreak"></div>':"")+
+        "<p>"+esc(t).replace(/\n/g,"<br>")+"</p>").join("")+"</body></html>";
+    await downloadBlob(new Blob(["\ufeff"+docHtml],{type:"application/msword"}),base+".doc");
+    await downloadBlob(new Blob([txt],{type:"text/plain;charset=utf-8"}),base+".txt");
+    queues.PDF_DOC=queues.PDF_DOC.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
 async function convertMode(mode){
+  if(mode==="IMG_TEXT")return convertImageToText();
+  if(mode==="IMG_PDF")return convertImageToPdf();
+  if(mode==="PDF_DOC")return convertPdfToDocument();
   const files=[...queues[mode]];
   if(!files.length){statusEl.textContent="Choose File first for "+mode;return false;}
   for(const file of files){
