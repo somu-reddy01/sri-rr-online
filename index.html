@@ -1,0 +1,75 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SRI RR ONLINE SERVICES</title>
+<style>
+@keyframes flash{from{opacity:1}to{opacity:.2}}
+body{font-family:Arial;text-align:center;padding:20px;background:linear-gradient(135deg,#667eea,#764ba2,#f093fb);min-height:100vh;color:white;margin:0;box-sizing:border-box}
+.banner{background:rgba(255,255,255,.95);border-radius:20px;padding:20px;margin:10px}
+.title{font-size:44px;font-weight:900;background:linear-gradient(90deg,#ff0000,#ff7f00,#ffd700,#00aa00,#0066ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:rgba(255,255,255,.95);color:#222;border-radius:20px;padding:20px;margin:15px auto;max-width:520px}
+input{font-size:18px;padding:12px;margin:6px;width:85%;border-radius:12px;border:1px solid #aaa}
+.btn{border:none;padding:15px 25px;margin:6px;border-radius:15px;font-size:18px;cursor:pointer;color:white}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.title{font-size:32px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+.choose{background:#4ecdc4}.add{background:#ffe66d;color:#333}.convert{background:#ff6b6b;font-size:22px;width:90%}
+#low{display:none;font-size:28px;background:yellow;color:red;font-weight:bold;animation:flash .5s infinite alternate;padding:8px}
+table{width:100%;border-collapse:collapse;background:white;color:#222}
+td,th{border:1px solid #ccc;padding:8px;font-size:15px}
+.small{font-size:14px}
+</style></head><body>
+<div class="banner">
+  <div class="title">SRI RR ONLINE SERVICES</div>
+  <div style="font-size:24px;color:#333;font-weight:bold">CHITTOOR</div>
+  <div style="font-size:30px;color:#764ba2;font-weight:900">R SOMASEKHAR REDDY</div>
+  <div style="font-size:34px;color:#ff6b6b;font-weight:900">8886788800 (WhatsApp Only)</div>
+</div>
+<div id="loginBox" class="card">
+  <h2>Retailer / Admin Login</h2>
+  <input id="username" placeholder="Username" autocomplete="username"><br>
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password"><br>
+  <button class="btn" style="background:#00aa00" onclick="login()">Login</button>
+  <div id="loginError" style="color:red"></div>
+</div>
+<div id="appBox" style="display:none">
+  <div style="font-size:22px">Welcome <b id="who"></b> &nbsp;|&nbsp; Points Balance: <b id="pts" style="font-size:30px">0</b>
+    <button class="btn" style="background:#0066ff" onclick="toggleQR()">Add Points</button>
+    <button class="btn" style="background:#333" onclick="logout()">Logout</button>
+  </div>
+  <div id="qrBox" style="display:none;background:white;color:#222;border-radius:20px;padding:15px;margin:10px auto;max-width:420px">
+    <h3>Scan &amp; Pay, then contact Mr. Reddy Garu (77999 03222) to add points</h3>
+    <img src="/static/qr.jpg" style="width:260px;max-width:90%">
+    <div class="small">Points are added only by admin after payment.</div>
+  </div>
+  <marquee id="low" direction="right">Low Points, add points. For adding points contact Mr. Reddy garu (77999 03222)</marquee>
+  <marquee style="font-size:14px">Note: Upload only PDF documents only</marquee>
+  <div id="adminBox" style="display:none;background:rgba(255,255,255,.95);color:#222;border-radius:20px;padding:20px;margin:15px">
+    <h2>Admin Panel — Create Retailer</h2>
+    <input id="rUsername" placeholder="Retailer username" style="width:200px">
+    <input id="rPassword" placeholder="Retailer password" style="width:200px">
+    <input id="rName" placeholder="Shop / person name" style="width:200px">
+    <input id="rPhone" placeholder="Phone" style="width:160px">
+    <input id="rPoints" type="number" placeholder="Opening points" style="width:150px">
+    <button class="btn" style="background:#00aa00" onclick="createRetailer()">Create Retailer</button>
+    <div id="adminMsg"></div>
+    <h3>Retailers</h3>
+    <div style="overflow-x:auto"><table id="retailerTable"></table></div>
+    <h3>Recent Transactions</h3>
+    <div style="overflow-x:auto"><table id="txTable"></table></div>
+  </div>
+  <input type="file" id="f" accept="application/pdf" multiple style="display:none">
+  <div id="s" style="font-size:20px;margin:10px"></div>
+  <div class="grid" id="converters"></div>
+  <button class="btn" style="background:#00aa00;font-size:24px;padding:18px 40px;border-radius:25px" onclick="convertAll()">Convert All</button>
+  <div class="card">
+    <h3>Change My Password</h3>
+    <input id="oldPw" type="password" placeholder="Old password"><br>
+    <input id="newPw" type="password" placeholder="New password"><br>
+    <button class="btn" style="background:#764ba2" onclick="changePassword()">Change Password</button>
+    <div id="pwMsg"></div>
+  </div>
+</div>
+<script src="/static/pdf.min.js"></script>
+<script src="/static/pdf-worker-setup.js"></script>
+<script src="/static/app.js"></script>
+</body></html>

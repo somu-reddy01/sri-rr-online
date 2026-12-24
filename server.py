@@ -1,15 +1,397 @@
-import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
+#!/usr/bin/env python3
+"""SRI RR ONLINE SERVICES - retailer points server.
+Python standard library only (no pip install needed). SQLite database.
+Run:  python3 server.py        (PORT env var, default 8000)
+Admin is created on first run from ADMIN_USERNAME / ADMIN_PASSWORD
+(defaults: admin / admin123 -- change before going live, see README).
+"""
+import hashlib, hmac, json, os, secrets, sqlite3, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.cookies import SimpleCookie
+from urllib.parse import urlparse
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(BASE, "static")
+DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE, "data.db"))
+PORT = int(os.environ.get("PORT", "8000"))
+SESSION_DAYS = 30
+MODES = {"DL", "RC", "RC2", "RC3", "ABHA", "VOTER"}
+
+
+def db():
+    con = sqlite3.connect(DB_PATH, timeout=10)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    return con
+
+
+def hash_pw(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000)
+    return salt, dk.hex()
+
+
+def check_pw(password, salt, expected):
+    _, got = hash_pw(password, salt)
+    return hmac.compare_digest(got, expected)
+
+
+def init_db():
+    con = db()
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS users(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+      name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      salt TEXT NOT NULL, pw_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('admin','retailer')),
+      points INTEGER NOT NULL DEFAULT 0 CHECK(points>=0),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions(
+      token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
+      expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS transactions(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      delta INTEGER NOT NULL, balance_after INTEGER NOT NULL,
+      kind TEXT NOT NULL, mode TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+    """)
+    if not con.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
+        username = os.environ.get("ADMIN_USERNAME", "admin")
+        password = os.environ.get("ADMIN_PASSWORD", "admin123")
+        salt, h = hash_pw(password)
+        con.execute(
+            "INSERT INTO users(username,name,salt,pw_hash,role,points,created_at) VALUES(?,?,?,?, 'admin',0,?)",
+            (username, "Admin", salt, h, int(time.time())))
+        print(f"Admin created: username={username!r} (set ADMIN_PASSWORD env before first run to choose the password)")
+    con.commit(); con.close()
+
+
+def public_user(r):
+    return {"id": r["id"], "username": r["username"], "name": r["name"],
+            "phone": r["phone"], "role": r["role"], "points": r["points"],
+            "active": bool(r["active"])}
+
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        body = b"sri-rr-online is running"
-        self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+    server_version = "SriRR/1.0"
+
+    def log_message(self, fmt, *args):
+        print("%s - %s" % (self.address_string(), fmt % args))
+
+    # ---- helpers ----
+    def send_json(self, obj, status=200, headers=None):
+        body = json.dumps(obj).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
+    def read_json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 100_000:
+            raise ValueError("body too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def current_user(self, con):
+        cookie = SimpleCookie(self.headers.get("Cookie") or "")
+        if "session" not in cookie:
+            return None
+        th = hashlib.sha256(cookie["session"].value.encode()).hexdigest()
+        row = con.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id "
+            "WHERE s.token_hash=? AND s.expires_at>? AND u.active=1",
+            (th, int(time.time()))).fetchone()
+        return row
+
+    def require(self, con, role=None):
+        user = self.current_user(con)
+        if not user:
+            self.send_json({"error": "Please login"}, 401); return None
+        if role and user["role"] != role:
+            self.send_json({"error": "Admin only"}, 403); return None
+        return user
+
+    # ---- GET ----
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path in ("/", "/index.html"):
+            return self.serve_file(os.path.join(STATIC, "index.html"), "text/html; charset=utf-8")
+        if path.startswith("/static/"):
+            name = os.path.basename(path)
+            types = {".js": "text/javascript", ".css": "text/css",
+                     ".jpg": "image/jpeg", ".png": "image/png", ".html": "text/html"}
+            ext = os.path.splitext(name)[1]
+            if ext in types:
+                return self.serve_file(os.path.join(STATIC, name), types[ext])
+            return self.send_json({"error": "not found"}, 404)
+        if path == "/api/me":
+            con = db(); user = self.require(con)
+            if user: self.send_json({"user": public_user(user)})
+            con.close(); return
+        if path == "/api/admin/retailers":
+            con = db(); user = self.require(con, "admin")
+            if user:
+                rows = con.execute("SELECT * FROM users WHERE role='retailer' ORDER BY id").fetchall()
+                self.send_json({"retailers": [public_user(r) for r in rows]})
+            con.close(); return
+        if path == "/api/admin/transactions":
+            con = db(); user = self.require(con, "admin")
+            if user:
+                rows = con.execute(
+                    "SELECT t.*, u.username FROM transactions t JOIN users u ON u.id=t.user_id "
+                    "ORDER BY t.id DESC LIMIT 200").fetchall()
+                self.send_json({"transactions": [dict(r) for r in rows]})
+            con.close(); return
+        if path == "/health":
+            return self.send_json({"ok": True})
+        self.send_json({"error": "not found"}, 404)
+
+    def serve_file(self, filepath, ctype):
+        if not os.path.isfile(filepath):
+            return self.send_json({"error": "not found"}, 404)
+        data = open(filepath, "rb").read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(data)
+
+    # ---- POST ----
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            body = self.read_json()
+        except Exception:
+            return self.send_json({"error": "bad request"}, 400)
+        con = db()
+        try:
+            if path == "/api/login":
+                return self.login(con, body)
+            if path == "/api/logout":
+                cookie = SimpleCookie(self.headers.get("Cookie") or "")
+                if "session" in cookie:
+                    th = hashlib.sha256(cookie["session"].value.encode()).hexdigest()
+                    con.execute("DELETE FROM sessions WHERE token_hash=?", (th,)); con.commit()
+                return self.send_json({"ok": True}, headers={
+                    "Set-Cookie": "session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"})
+            if path == "/api/change-password":
+                user = self.require(con)
+                if not user: return
+                if not check_pw(str(body.get("old_password", "")), user["salt"], user["pw_hash"]):
+                    return self.send_json({"error": "Old password is wrong"}, 400)
+                new = str(body.get("new_password", ""))
+                if len(new) < 6:
+                    return self.send_json({"error": "New password minimum 6 characters"}, 400)
+                salt, h = hash_pw(new)
+                con.execute("UPDATE users SET salt=?,pw_hash=? WHERE id=?", (salt, h, user["id"]))
+                con.commit()
+                return self.send_json({"ok": True})
+            if path == "/api/convert/charge":
+                return self.charge(con, body)
+            if path == "/api/admin/retailers":
+                return self.create_retailer(con, body)
+            parts = path.strip("/").split("/")
+            # /api/admin/retailers/<id>/points|active|password
+            if len(parts) == 5 and parts[:3] == ["api", "admin", "retailers"]:
+                return self.retailer_action(con, int(parts[3]), parts[4], body)
+            self.send_json({"error": "not found"}, 404)
+        except Exception as e:
+            print("ERROR", e)
+            self.send_json({"error": "server error"}, 500)
+        finally:
+            con.close()
+
+    def login(self, con, body):
+        username = str(body.get("username", "")).strip()
+        password = str(body.get("password", ""))
+        row = con.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+        if not row or not row["active"] or not check_pw(password, row["salt"], row["pw_hash"]):
+            return self.send_json({"error": "Wrong username or password"}, 401)
+        token = secrets.token_urlsafe(32)
+        th = hashlib.sha256(token.encode()).hexdigest()
+        con.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
+                    (th, row["id"], int(time.time()) + SESSION_DAYS * 86400))
+        con.commit()
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+        self.send_json({"user": public_user(row)}, headers={
+            "Set-Cookie": f"session={token}; Path=/; Max-Age={SESSION_DAYS*86400}; HttpOnly; SameSite=Lax{secure}"})
+
+    def charge(self, con, body):
+        """Deduct exactly 1 point for one document conversion (atomic)."""
+        user = self.require(con)
+        if not user: return
+        mode = str(body.get("mode", "")).upper()
+        if mode not in MODES:
+            return self.send_json({"error": "unknown converter"}, 400)
+        if user["role"] == "admin":
+            return self.send_json({"ok": True, "points": user["points"], "admin": True})
+        con.execute("BEGIN IMMEDIATE")
+        cur = con.execute(
+            "UPDATE users SET points=points-1 WHERE id=? AND points>=1 AND active=1", (user["id"],))
+        if cur.rowcount == 0:
+            con.rollback()
+            fresh = con.execute("SELECT points FROM users WHERE id=?", (user["id"],)).fetchone()
+            return self.send_json(
+                {"error": "Low points. Please add points by contacting Mr. Reddy Garu (77999 03222)",
+                 "points": fresh["points"] if fresh else 0}, 402)
+        balance = con.execute("SELECT points FROM users WHERE id=?", (user["id"],)).fetchone()["points"]
+        con.execute(
+            "INSERT INTO transactions(user_id,delta,balance_after,kind,mode,created_at) VALUES(?,-1,?,'conversion',?,?)",
+            (user["id"], balance, mode, int(time.time())))
+        con.commit()
+        self.send_json({"ok": True, "points": balance})
+
+    def create_retailer(self, con, body):
+        if not self.require(con, "admin"): return
+        username = str(body.get("username", "")).strip()
+        password = str(body.get("password", ""))
+        name = str(body.get("name", "")).strip()
+        phone = str(body.get("phone", "")).strip()
+        points = body.get("points", 0)
+        if len(username) < 3 or len(password) < 6:
+            return self.send_json({"error": "Username minimum 3, password minimum 6 characters"}, 400)
+        if not isinstance(points, int) or points < 0 or points > 1_000_000:
+            return self.send_json({"error": "Points must be a whole number"}, 400)
+        salt, h = hash_pw(password)
+        try:
+            cur = con.execute(
+                "INSERT INTO users(username,name,phone,salt,pw_hash,role,points,created_at) "
+                "VALUES(?,?,?,?,?,'retailer',?,?)",
+                (username, name, phone, salt, h, points, int(time.time())))
+        except sqlite3.IntegrityError:
+            return self.send_json({"error": "Username already exists"}, 409)
+        if points:
+            con.execute(
+                "INSERT INTO transactions(user_id,delta,balance_after,kind,note,created_at) VALUES(?,?,?,'add_points','opening points',?)",
+                (cur.lastrowid, points, points, int(time.time())))
+        con.commit()
+        row = con.execute("SELECT * FROM users WHERE id=?", (cur.lastrowid,)).fetchone()
+        self.send_json({"retailer": public_user(row)}, 201)
+
+    def retailer_action(self, con, rid, action, body):
+        if not self.require(con, "admin"): return
+        row = con.execute("SELECT * FROM users WHERE id=? AND role='retailer'", (rid,)).fetchone()
+        if not row:
+            return self.send_json({"error": "retailer not found"}, 404)
+        if action == "points":
+            delta = body.get("points")
+            if not isinstance(delta, int) or delta == 0 or abs(delta) > 1_000_000:
+                return self.send_json({"error": "Enter points (whole number)"}, 400)
+            con.execute("BEGIN IMMEDIATE")
+            cur = con.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points+?>=0", (delta, rid, delta))
+            if cur.rowcount == 0:
+                con.rollback()
+                return self.send_json({"error": "Points cannot go below 0"}, 400)
+            balance = con.execute("SELECT points FROM users WHERE id=?", (rid,)).fetchone()["points"]
+            con.execute(
+                "INSERT INTO transactions(user_id,delta,balance_after,kind,note,created_at) VALUES(?,?,?,'add_points',?,?)",
+                (rid, delta, balance, str(body.get("note", ""))[:200], int(time.time())))
+            con.commit()
+        elif action == "active":
+            active = 1 if body.get("active") else 0
+            con.execute("UPDATE users SET active=? WHERE id=?", (active, rid))
+            if not active:
+                con.execute("DELETE FROM sessions WHERE user_id=?", (rid,))
+            con.commit()
+        elif action == "password":
+            new = str(body.get("password", ""))
+            if len(new) < 6:
+                return self.send_json({"error": "Password minimum 6 characters"}, 400)
+            salt, h = hash_pw(new)
+            con.execute("UPDATE users SET salt=?,pw_hash=? WHERE id=?", (salt, h, rid))
+            con.execute("DELETE FROM sessions WHERE user_id=?", (rid,))
+            con.commit()
+        else:
+            return self.send_json({"error": "not found"}, 404)
+        row = con.execute("SELECT * FROM users WHERE id=?", (rid,)).fetchone()
+        self.send_json({"retailer": public_user(row)})
+
+
+# ---- WSGI entry point (PythonAnywhere / any WSGI host) ----
+# PythonAnywhere does not run `python3 server.py`; its WSGI file must import
+# `application` from this module. The adapter below feeds each WSGI request
+# into the same Handler logic used by the standalone server, so routes,
+# points deduction and cookies behave identically in both modes.
+import io as _io
+from email.message import Message as _Message
+from http import HTTPStatus as _HTTPStatus
+
+_wsgi_ready = False
+
+
+def application(environ, start_response):
+    global _wsgi_ready
+    if not _wsgi_ready:
+        init_db()
+        _wsgi_ready = True
+    try:
+        length = int(environ.get("CONTENT_LENGTH") or 0)
+    except ValueError:
+        length = 0
+    body = environ["wsgi.input"].read(length) if length > 0 else b""
+
+    headers = _Message()
+    for key, value in environ.items():
+        if key.startswith("HTTP_"):
+            headers[key[5:].replace("_", "-").title()] = value
+    if environ.get("CONTENT_TYPE"):
+        headers["Content-Type"] = environ["CONTENT_TYPE"]
+    if length:
+        headers["Content-Length"] = str(length)
+    if environ.get("wsgi.url_scheme") == "https" and not headers.get("X-Forwarded-Proto"):
+        headers["X-Forwarded-Proto"] = "https"
+
+    handler = Handler.__new__(Handler)
+    path = environ.get("PATH_INFO") or "/"
+    query = environ.get("QUERY_STRING") or ""
+    handler.path = path + ("?" + query if query else "")
+    handler.headers = headers
+    handler.rfile = _io.BytesIO(body)
+    handler.wfile = _io.BytesIO()
+
+    captured = {"status": 200, "headers": []}
+
+    def _send_response(status, message=None):
+        captured["status"] = status
+
+    def _send_header(key, value):
+        captured["headers"].append((key, value))
+
+    def _end_headers():
+        pass
+
+    handler.send_response = _send_response
+    handler.send_header = _send_header
+    handler.end_headers = _end_headers
+
+    method = (environ.get("REQUEST_METHOD") or "GET").upper()
+    if method == "GET":
+        handler.do_GET()
+    elif method == "POST":
+        handler.do_POST()
+    else:
+        handler.send_json({"error": "method not allowed"}, 405)
+
+    status = captured["status"]
+    try:
+        phrase = _HTTPStatus(status).phrase
+    except ValueError:
+        phrase = "OK"
+    start_response(f"{status} {phrase}", captured["headers"])
+    return [handler.wfile.getvalue()]
+
+
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "10000"))
-    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    init_db()
+    print(f"SRI RR ONLINE SERVICES server running on http://0.0.0.0:{PORT}")
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
