@@ -127,7 +127,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/static/"):
             name = os.path.basename(path)
             types = {".js": "text/javascript", ".css": "text/css",
-                     ".jpg": "image/jpeg", ".png": "image/png", ".html": "text/html"}
+                     ".jpg": "image/jpeg", ".png": "image/png", ".html": "text/html",
+                     ".svg": "image/svg+xml"}
             ext = os.path.splitext(name)[1]
             if ext in types:
                 return self.serve_file(os.path.join(STATIC, name), types[ext])
