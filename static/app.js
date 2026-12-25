@@ -16,13 +16,43 @@ let me=null,pendingMode="DL",pendingReplace=true,busy=false;
 const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
 
-$("converters").innerHTML=MODES.map(([m,label])=>
- `<div>`+((m==="QR"||m==="AGE")?"":`<button class="btn choose" onclick="pick('${m}',true)">Choose File</button>`+
- `<button class="btn add" onclick="pick('${m}',false)">Add File</button><br>`)+
+const CATEGORIES=[["🪪 License",["DL"]],["🚗 Vehicle",["RC","RC2","RC3"]],
+["💳 PVC Cards",["ABHA","VOTER","PAN","AADHAAR"]],
+["📄 Documents",["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT"]],
+["🧰 Tools",["PASSPORT","RESIZE","IMG_COMPRESS","QR","AGE"]]];
+const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
+IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
+PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",QR:"🔳",AGE:"🎂"};
+const MODE_LABELS=Object.fromEntries(MODES);
+$("converters").innerHTML=CATEGORIES.map(([cat,modes])=>
+ `<div class="cat-title">${cat}</div><div class="grid">`+modes.map(m=>
+ `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
+ ((m==="QR"||m==="AGE")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
+ `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
- `<button class="btn convert" onclick="convertOne('${m}')">${label}</button>`+
+ `<button class="convert" onclick="convertOne('${m}')">${MODE_LABELS[m]}</button>`+
  (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
- `<div id="list-${m}"></div></div>`).join("");
+ `<div class="file-list" id="list-${m}"></div></div>`).join("")+"</div>").join("");
+function showSection(name,btn){
+  document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="sec-"+name));
+  document.querySelectorAll(".nav-btn[data-sec]").forEach(x=>x.classList.toggle("active",x.dataset.sec===name));
+  const sb=$("sidebar");if(sb)sb.classList.remove("open");
+  window.scrollTo(0,0);
+  if(name==="transactions"||name==="overview")loadMyTransactions();
+}
+function txRows(list,limit){
+  const head="<tr><th>Time</th><th>Type</th><th>Service</th><th>Points</th><th>Balance</th><th>Note</th></tr>";
+  const rows=(list||[]).slice(0,limit||200).map(t=>`<tr><td>${new Date(t.created_at*1000).toLocaleString()}</td><td>${esc(t.kind)}</td><td>${esc(t.mode||"-")}</td><td style="color:${t.delta<0?"#d50000":"#00a651"};font-weight:bold">${t.delta>0?"+"+t.delta:t.delta}</td><td>${t.balance_after}</td><td>${esc(t.note||"")}</td></tr>`).join("");
+  return head+(rows||'<tr><td colspan="6">No transactions yet</td></tr>');
+}
+async function loadMyTransactions(){
+  try{const d=await api("/api/my/transactions");
+    if($("myTxTable"))$("myTxTable").innerHTML=txRows(d.transactions);
+    if($("myTxRecent"))$("myTxRecent").innerHTML=txRows(d.transactions,5);
+    if($("statToday"))$("statToday").textContent=d.today_conversions??0;
+    if($("statTotal"))$("statTotal").textContent=d.total_conversions??0;
+  }catch(e){}
+}
 
 async function api(path,body){
   const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},
@@ -31,7 +61,7 @@ async function api(path,body){
   if(!r.ok)throw Object.assign(new Error(data.error||("Error "+r.status)),{data,status:r.status});
   return data;
 }
-function showPoints(p){$("pts").textContent=p;
+function showPoints(p){$("pts").textContent=p;if($("statPoints"))$("statPoints").textContent=p;
   $("low").style.display=(me&&me.role==="retailer"&&p<=10)?"block":"none";}
 async function login(){
   try{const d=await api("/api/login",{username:$("username").value.trim(),password:$("password").value});
@@ -42,7 +72,9 @@ async function logout(){await api("/api/logout",{}).catch(()=>{});location.reloa
 function enterApp(){
   $("loginBox").style.display="none";$("appBox").style.display="block";
   $("who").textContent=me.name||me.username;showPoints(me.points);
-  if(me.role==="admin"){$("adminBox").style.display="block";loadAdmin();}
+  loadMyTransactions();
+  if(me.role==="admin"){$("adminBox").style.display="block";
+    $("adminNavBtn").style.display="block";$("adminNavHead").style.display="block";loadAdmin();}
 }
 function togglePw(id,btn){
   const inp=$(id);if(!inp)return;
@@ -52,7 +84,7 @@ function togglePw(id,btn){
     btn.setAttribute("aria-label",(show?"Hide ":"Show ")+"password");}
   inp.focus();
 }
-function toggleQR(){const q=$("qrBox");q.style.display=q.style.display==="none"?"block":"none";}
+function toggleQR(){showSection("addpoints");}
 async function changePassword(){
   try{await api("/api/change-password",{old_password:$("oldPw").value,new_password:$("newPw").value});
     $("pwMsg").textContent="Password changed";$("oldPw").value=$("newPw").value="";
