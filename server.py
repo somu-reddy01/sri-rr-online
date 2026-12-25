@@ -139,6 +139,26 @@ class Handler(BaseHTTPRequestHandler):
             con = db(); user = self.require(con)
             if user: self.send_json({"user": public_user(user)})
             con.close(); return
+        if path == "/api/my/transactions":
+            con = db(); user = self.require(con)
+            if user:
+                rows = con.execute(
+                    "SELECT * FROM transactions WHERE user_id=? ORDER BY id DESC LIMIT 200",
+                    (user["id"],)).fetchall()
+                day_start = int(time.time()) - (int(time.time()) % 86400)
+                # local day approx (IST = UTC+5:30)
+                ist_now = int(time.time()) + 19800
+                ist_day_start = ist_now - (ist_now % 86400) - 19800
+                today = con.execute(
+                    "SELECT COUNT(*) c FROM transactions WHERE user_id=? AND kind='conversion' AND created_at>=?",
+                    (user["id"], ist_day_start)).fetchone()["c"]
+                total = con.execute(
+                    "SELECT COUNT(*) c FROM transactions WHERE user_id=? AND kind='conversion'",
+                    (user["id"],)).fetchone()["c"]
+                self.send_json({"transactions": [dict(r) for r in rows],
+                                "today_conversions": today, "total_conversions": total,
+                                "points": user["points"]})
+            con.close(); return
         if path == "/api/admin/retailers":
             con = db(); user = self.require(con, "admin")
             if user:
