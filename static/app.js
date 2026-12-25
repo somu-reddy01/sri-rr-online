@@ -394,7 +394,10 @@ function extraControls(m){
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
-  if(m==="AADHAAR")return `<input id="opt-aadhaar-pw" type="password" placeholder="PDF password (if any)" ${inp}><br><input id="opt-aadhaar-mobile" type="tel" placeholder="Mobile number (front side)" ${inp}>`;
+  if(m==="AADHAAR")return `<input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" ${inp}><br><input id="opt-aadhaar-mobile" type="tel" placeholder="Mobile number (front side)" ${inp}><br>`+
+    `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
@@ -631,31 +634,60 @@ function aadhaarInsertMobile(front,mobile){
   x.fillStyle="#fff6dc";x.fillRect(0,0,w,h+strip);
   x.drawImage(front,0,0,w,cutY,0,0,w,cutY);
   x.drawImage(front,0,cutY,w,h-cutY,0,cutY+strip,w,h-cutY);
+  // keep photo column continuous (only red-box side shifts down)
+  x.drawImage(front,0,cutY,Math.round(w*0.325),h-cutY,0,cutY,Math.round(w*0.325),h-cutY);
   x.fillStyle="#111";x.font="bold "+Math.round(h*0.052)+"px Arial";
   x.textBaseline="middle";
   x.fillText("Mobile: "+mobile,Math.round(w*0.335),cutY+strip/2);
   return out;
 }
+function aadhaarCardSize(src,W,H){
+  const out=document.createElement("canvas");out.width=W;out.height=H;
+  const ctx=out.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,W,H);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(src,0,0,W,H);return out;
+}
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
   const pw=$("opt-aadhaar-pw").value.trim(),mobile=$("opt-aadhaar-mobile").value.trim();
+  const showPhone=$("opt-aadhaar-showphone").value==="yes";
+  const newDesign=$("opt-aadhaar-design").value==="new";
+  const QUALITY={normal:[1006,638,0.92,4],good:[1509,957,0.95,6],high:[2012,1276,0.98,8],super:[3018,1914,1.0,12]};
+  const [W,H,JQ,SCALE]=QUALITY[$("opt-aadhaar-quality").value]||QUALITY.good;
   for(const file of files){
     statusEl.textContent="Converting Aadhaar PVC: "+file.name+" ...";
     const data=await file.arrayBuffer();
     let pdf;
     try{pdf=await pdfjsLib.getDocument(pw?{data,password:pw}:{data}).promise;}
     catch(e){throw new Error(file.name+": password wrong / PDF open avvaledu. Correct password enter cheyyi. Points deduct avvaledu.");}
-    const c=await renderPage(pdf,1,4);
+    const c=await renderPage(pdf,1,SCALE);
     // e-Aadhaar: card front bottom-left, back bottom-right of A4 page
-    let front=cropCanvas(c,c.width*0.025,c.height*0.665,c.width*0.495,c.height*0.985);
-    let back=cropCanvas(c,c.width*0.505,c.height*0.665,c.width*0.975,c.height*0.985);
-    front=aadhaarGradient(aadhaarInsertMobile(front,mobile));
-    back=aadhaarGradient(back);
-    await chargeOne("AADHAAR");
+    let front=cropCanvas(c,c.width*0.025,c.height*0.715,c.width*0.495,c.height*0.93);
+    let back=cropCanvas(c,c.width*0.505,c.height*0.715,c.width*0.975,c.height*0.93);
+    if(showPhone)front=aadhaarInsertMobile(front,mobile);
+    if(newDesign){front=aadhaarGradient(front);back=aadhaarGradient(back);}
+    const frontCard=aadhaarCardSize(front,W,H),backCard=aadhaarCardSize(back,W,H);
+    // A4 template: front + back stacked on one A4 sheet (2480x3508 @300dpi)
+    const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+    const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+    const cw=1011,ch=641,cx=(2480-cw)/2; // 85.6x54.2mm PVC size @300dpi
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    ax.drawImage(frontCard,cx,300,cw,ch);
+    ax.drawImage(backCard,cx,300+ch+120,cw,ch);
+    ax.strokeStyle="#999";ax.lineWidth=2;
+    ax.strokeRect(cx,300,cw,ch);ax.strokeRect(cx,300+ch+120,cw,ch);
+    const frontBlob=await canvasJpegBlob(frontCard,JQ);
+    const backBlob=await canvasJpegBlob(backCard,JQ);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+    await chargeOne("AADHAAR"); // 1 point, only after success (wrong password = no charge)
     const base=baseName(file.name);
-    await downloadCanvas(toCard(front),base+"_aadhaar_front.jpg");
-    await downloadCanvas(toCard(back),base+"_aadhaar_back.jpg");
+    await downloadBlob(frontBlob,base+"_aadhaar_front.jpg");
+    await downloadBlob(backBlob,base+"_aadhaar_back.jpg");
+    await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_aadhaar_A4.pdf");
+    statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Front/Back/A4 Done!";
     if(pdf.destroy)await pdf.destroy();
     queues.AADHAAR=queues.AADHAAR.filter(x=>x!==file);renderLists();
   }
