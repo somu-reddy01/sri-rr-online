@@ -15,7 +15,9 @@ STATIC = os.path.join(BASE, "static")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE, "data.db"))
 PORT = int(os.environ.get("PORT", "8000"))
 SESSION_DAYS = 30
-MODES = {"DL", "RC", "RC2", "RC3", "ABHA", "VOTER", "IMG_TEXT", "IMG_PDF", "PDF_DOC"}
+MODES = {"DL", "RC", "RC2", "RC3", "ABHA", "VOTER", "IMG_TEXT", "IMG_PDF", "PDF_DOC",
+         "PASSPORT", "RESIZE", "PDF_COMPRESS", "PDF_MERGE", "PDF_SPLIT", "PAN",
+         "AADHAAR", "IMG_COMPRESS", "QR"}  # AGE is free, never charged
 
 
 def db():

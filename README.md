@@ -16,6 +16,21 @@ Also includes (added 24 Dec 2026):
   Scanned PDFs have no text layer: no charge, retailer is told to use
   Image to Text (OCR) instead.
 
+Also includes (added 25 Dec 2026, 1 point each unless noted):
+- **Passport Photo** — 1 photo to 8 copies sheet (4x6 or A4, JPG + PDF) or single.
+- **Photo / Signature Resize** — presets (passport 413x531/50KB, photo 200x230/50KB,
+  signature 140x60/20KB) or custom width/height/KB.
+- **PDF Compress** — smaller PDF (high/medium/smallest), before/after size shown;
+  no charge if the result is not smaller.
+- **PDF Merge** — many PDFs into one (pdf-lib via CDN, quality preserved). 1 point/merge.
+- **PDF Split** — separate PDF or JPG per page. 1 point/PDF.
+- **PAN Card** — e-PAN PDF white-margin crop to 1006x638 card image(s).
+- **Aadhaar PVC** — e-Aadhaar PDF (password field) front/back PVC images, optional
+  mobile number printed below gender, gradient background.
+- **Image Compress** — image to target KB.
+- **QR Code Generator** — text/UPI ID (+name/amount) to QR PNG card.
+- **Age Calculator** — DOB to years/months/days. FREE, no points.
+
 - **Admin** creates retailers and is the **only** person who can add points.
 - **Retailer** logs in, sees points balance, converts documents.
 - **1 point is deducted per document** converted (server-side, cannot be bypassed
