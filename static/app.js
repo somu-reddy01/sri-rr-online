@@ -46,7 +46,7 @@ function catCard(c){
 }
 // converters rendered once per category page (hidden) so file queues/inputs stay safe
 $("converters").innerHTML=CATEGORIES.map(c=>
- `<div class="cat-page" id="catpage-${c.key}" style="display:none"><div class="grid">`+
+ `<div class="cat-page" id="catpage-${c.key}" style="display:none"><div class="grid${c.modes.length===1?" single":""}">`+
  c.modes.map(svcCard).join("")+"</div></div>").join("");
 const catCardsHtml=CATEGORIES.map(catCard).join("");
 if($("catGrid"))$("catGrid").innerHTML=catCardsHtml;
@@ -465,7 +465,7 @@ function extraControls(m){
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
-  if(m==="AADHAAR")return `<input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" ${inp}><br><input id="opt-aadhaar-mobile" type="tel" placeholder="Mobile number (front side)" ${inp}><br>`+
+  if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" style="width:100%"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><input id="opt-aadhaar-mobile" type="tel" placeholder="Mobile number (front side)" ${inp}><br>`+
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
