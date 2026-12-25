@@ -465,7 +465,7 @@ function extraControls(m){
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
-  if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" style="width:100%"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><input id="opt-aadhaar-mobile" type="tel" placeholder="Mobile number (front side)" ${inp}><br>`+
+  if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" style="width:100%"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><br>`+
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
@@ -782,7 +782,7 @@ function wrapText(x,text,px,py,maxW,lineH){
     else line=t;}
   if(line)x.fillText(line,px,y);return y;
 }
-function aadhaarParse(items,mobileInput){
+function aadhaarParse(items){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
   // join WITHOUT adding spaces (fragments already carry their spaces).
   // Front card (left) and back card (right) share the same y rows, so each
@@ -893,7 +893,7 @@ function aadhaarParse(items,mobileInput){
     dob:grab(/DOB:\s*(\d{2}\/\d{2}\/\d{4})/),
     gender,
     genderTe:gender==="FEMALE"?"స్త్రీ":"పురుషుడు",
-    mobile:mobileInput||grab(/Mobile:\s*(\d{10})/),
+    mobile:grab(/Mobile(?:\s*No\.?|\s*Number)?\s*:\s*(?:\+91[\s-]?)?(\d{10})/i),
     aadhaar:grab(/(\d{4} \d{4} \d{4})/),
     vid:grab(/VID\s*:\s*([\d ]{14,19})/).replace(/\s+/g," ").trim(),
     issued:grab(/issued:\s*([\d\/]+)/i),
@@ -901,10 +901,10 @@ function aadhaarParse(items,mobileInput){
     address:addr
   };
 }
-async function aadhaarData(pdf,mobileInput){
+async function aadhaarData(pdf){
   const page=await pdf.getPage(1);
   const tc=await page.getTextContent();
-  return aadhaarParse(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})),mobileInput);
+  return aadhaarParse(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})));
 }
 function aadhaarTemplateFront(front,d,W,H,showPhone){
   // Coordinates measured pixel-close from Mana Seva 1600x1005 output.
@@ -1020,7 +1020,7 @@ function aadhaarTemplateBack(back,d,W,H){
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
-  const pw=$("opt-aadhaar-pw").value.trim(),mobile=$("opt-aadhaar-mobile").value.trim();
+  const pw=$("opt-aadhaar-pw").value.trim();
   const showPhone=$("opt-aadhaar-showphone").value==="yes";
   const newDesign=$("opt-aadhaar-design").value==="new";
   const QUALITY={normal:[1006,632,0.92,4],good:[1600,1005,0.97,6],high:[2012,1264,0.98,8],super:[3200,2010,1.0,12]};
@@ -1035,8 +1035,9 @@ async function convertAadhaar(){
     let front=cropCanvas(c,c.width*0.025,c.height*0.715,c.width*0.495,c.height*0.93);
     let back=cropCanvas(c,c.width*0.505,c.height*0.715,c.width*0.975,c.height*0.93);
     let frontCard,backCard;
+    const d=await aadhaarData(pdf); // mobile number auto-taken from PDF itself
+    const mobile=d.mobile;
     if(newDesign){
-      const d=await aadhaarData(pdf,mobile);
       if(d.aadhaar&&d.nameEn){
         frontCard=aadhaarTemplateFront(front,d,W,H,showPhone);
         backCard=aadhaarTemplateBack(back,d,W,H);
@@ -1067,7 +1068,7 @@ async function convertAadhaar(){
     await downloadBlob(frontBlob,base+"_aadhaar_front.jpg");
     await downloadBlob(backBlob,base+"_aadhaar_back.jpg");
     await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_aadhaar_A4.pdf");
-    statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Front/Back/A4 Done!";
+    statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Front/Back/A4 Done!"+((showPhone&&!mobile)?" (PDF lo mobile number ledu, Mob line veyyaledu)":"");
     if(pdf.destroy)await pdf.destroy();
     queues.AADHAAR=queues.AADHAAR.filter(x=>x!==file);renderLists();
   }
