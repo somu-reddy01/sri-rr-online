@@ -785,27 +785,97 @@ function wrapText(x,text,px,py,maxW,lineH){
 function aadhaarParse(items,mobileInput){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
   // join WITHOUT adding spaces (fragments already carry their spaces).
-  const lines=[];
+  // Front card (left) and back card (right) share the same y rows, so each
+  // y-line is split into column segments at large x gaps (>60pt); otherwise
+  // the name line merges with the right-column address on the same row.
+  const rawLines=[];
   for(const i of items.filter(i=>i.s).sort((a,b)=>b.y-a.y||a.x-b.x)){
-    const L=lines.find(l=>Math.abs(l.y-i.y)<1.5);
-    if(L)L.items.push(i);else lines.push({y:i.y,items:[i]});
+    const L=rawLines.find(l=>Math.abs(l.y-i.y)<1.5);
+    if(L)L.items.push(i);else rawLines.push({y:i.y,items:[i]});
+  }
+  const lines=[];
+  for(const L of rawLines){
+    L.items.sort((a,b)=>a.x-b.x);
+    let seg=null,prev=null;
+    for(const i of L.items){
+      if(!seg||(prev&&i.x-prev.x>60)){seg={y:L.y,x:i.x,items:[]};lines.push(seg);}
+      seg.items.push(i);prev=i;
+    }
   }
   for(const L of lines){
-    L.items.sort((a,b)=>a.x-b.x);
     L.text=L.items.map(i=>i.s).join("").replace(/\0/g,"").replace(/\s+/g," ").trim();
     L.x=Math.min(...L.items.map(i=>i.x));
   }
+  lines.sort((a,b)=>b.y-a.y||a.x-b.x);
   const text=lines.map(l=>l.text).join("\n");
   const grab=(re)=>{const m=text.match(re);return m?m[1].trim():"";};
-  // Telugu name: longest all-Telugu line with >=2 words (not labels)
-  const nameTe=lines.map(l=>l.text)
-    .filter(t=>/^[\u0C00-\u0C7F ]+$/.test(t)&&t.split(" ").length>=2&&
-      !/చిరు|నామా|పురుషుడు|స్త్రీ|ప్రభుత్వం|విశిష్ట/.test(t))
-    .sort((a,b)=>b.length-a.length)[0]||"";
-  // English name: longest ALL-CAPS multi-word run, not headings/labels
-  const nameEn=(text.match(/[A-Z]{3,}(?: [A-Z]{2,}){1,4}/g)||[])
-    .filter(t=>!/GOVERNMENT|INDIA|UNIQUE|IDENTIFICATION|AUTHORITY|ADDRESS|DIST/.test(t))
-    .sort((a,b)=>b.length-a.length)[0]||"";
+  const ADDR_WORDS=/\b(STREET|ST\.|ROAD|RD\.|NAGAR|COLONY|DISTRICT|DIST\.?|PIN|VTC|PO:|STATE|VILLAGE|MANDAL|TALUK|CITY|TOWN|LANE|AVENUE|HOUSE|FLAT|NEAR|OPP\.?|MAIN|CROSS|EXTENSION|LAYOUT|APARTMENT|FLOOR|WARD|BLOCK|SECTOR|PHASE|GOVERNMENT|INDIA|UNIQUE|IDENTIFICATION|AUTHORITY|ADDRESS|ENROLMENT|DOB|MALE|FEMALE|MOBILE)\b/i;
+  const cleanEn=(t)=>{
+    const m=(t||"").match(/^([A-Za-z][A-Za-z.']*(?: [A-Za-z][A-Za-z.']*)*)/);
+    return m?m[1].replace(/\s+/g," ").trim():"";
+  };
+  const cleanTe=(t)=>{
+    // Keep Telugu runs only; merge fragments split by stray spaces: a token
+    // that is 1 char, or starts with a matra/conjunct sign, belongs to the
+    // previous word (e.g. "పునీ త" -> "పునీత").
+    const toks=((t||"").match(/[\u0C00-\u0C7F]+/g)||[])
+      .filter(w=>!/^(చిరు|నామా|పురుషుడు|స్త్రీ|ప్రభుత్వం|విశిష్ట|పుట్టిన|తేదీ)$/.test(w));
+    const out=[];
+    for(const w of toks){
+      if(out.length&&(w.length<=1||/^[\u0C3C-\u0C4D\u0C55-\u0C56]/.test(w)))
+        out[out.length-1]+=w;
+      else out.push(w);
+    }
+    return out.join(" ");
+  };
+  const isTe=(t)=>/[\u0C00-\u0C7F]/.test(t)&&!/[A-Za-z]/.test(t);
+  // Anchor on the front-card DOB line: name lines sit directly above it in
+  // the same left column (Telugu name, then English name, then DOB, gender).
+  // This beats "longest ALL-CAPS line", which picks address lines such as
+  // "NEW KAINIKATTU STREET" when the person's name is short.
+  let nameTe="",nameEn="";
+  const dobLine=lines.find(l=>/DOB:/.test(l.text)&&l.x<250);
+  if(dobLine){
+    const above=lines.filter(l=>l.y>dobLine.y+3&&l.y<dobLine.y+38&&
+      Math.abs(l.x-dobLine.x)<30&&l.x<250&&l.text)
+      .sort((a,b)=>a.y-b.y); // closest to DOB first
+    const enLine=above.find(l=>/[A-Za-z]/.test(l.text)&&!ADDR_WORDS.test(l.text));
+    if(enLine)nameEn=cleanEn(enLine.text);
+    const teLine=above.find(l=>isTe(l.text)&&(!enLine||l.y>enLine.y));
+    if(teLine)nameTe=cleanTe(teLine.text);
+  }
+  // Fallback: letter block at top of page — "To" then Telugu name, English name.
+  if(!nameEn||!nameTe){
+    const ti=lines.findIndex(l=>l.text==="To");
+    if(ti>=0){
+      const below=lines.slice(ti+1).filter(l=>Math.abs(l.x-lines[ti].x)<30&&l.text);
+      if(!nameTe){const t=below.find(l=>isTe(l.text));if(t)nameTe=cleanTe(t.text);}
+      if(!nameEn){
+        const e=below.find(l=>/[A-Za-z]/.test(l.text)&&!ADDR_WORDS.test(l.text)&&
+          !/^[SW]\/O\b/i.test(l.text));
+        if(e)nameEn=cleanEn(e.text);
+      }
+    }
+  }
+  // Last fallback: longest caps line, excluding address keywords/right column.
+  if(!nameEn){
+    nameEn=lines.filter(l=>l.x<250&&/^[A-Z][A-Z .']+$/.test(l.text)&&
+        !ADDR_WORDS.test(l.text))
+      .sort((a,b)=>b.text.length-a.text.length)
+      .map(l=>cleanEn(l.text))[0]||"";
+  }
+  if(!nameTe){
+    nameTe=lines.filter(l=>l.x<250&&isTe(l.text))
+      .map(l=>cleanTe(l.text)).filter(t=>t.split(" ").length>=2)
+      .sort((a,b)=>b.length-a.length)[0]||"";
+  }
+  // Gender from the front-card line near DOB (right column may contain
+  // address text); FEMALE must be checked before MALE.
+  let gender="";
+  const genLine=lines.find(l=>l.x<250&&/\b(FEMALE|MALE)\b/.test(l.text)&&
+    (!dobLine||Math.abs(l.y-dobLine.y)<25));
+  if(genLine)gender=/FEMALE/.test(genLine.text)?"FEMALE":"MALE";
+  else gender=/FEMALE/.test(text)?"FEMALE":"MALE";
   // English address: right-column lines after "Address:" until number/VID/footer labels
   let addr="";
   const ai=lines.findIndex(l=>l.text==="Address:");
@@ -821,8 +891,8 @@ function aadhaarParse(items,mobileInput){
   return{
     nameTe,nameEn,
     dob:grab(/DOB:\s*(\d{2}\/\d{2}\/\d{4})/),
-    gender:/FEMALE/.test(text)?"FEMALE":"MALE",
-    genderTe:/FEMALE/.test(text)?"స్త్రీ":"పురుషుడు",
+    gender,
+    genderTe:gender==="FEMALE"?"స్త్రీ":"పురుషుడు",
     mobile:mobileInput||grab(/Mobile:\s*(\d{10})/),
     aadhaar:grab(/(\d{4} \d{4} \d{4})/),
     vid:grab(/VID\s*:\s*([\d ]{14,19})/).replace(/\s+/g," ").trim(),
@@ -869,20 +939,20 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   x.font=(25*s)+"px Arial";x.textBaseline="top";
   x.fillText(d.aadhaar,1362*s,500*s);
   const tx=458*s;
-  drawFitText(x,d.nameTe,tx,264*s,472*s,(48*s)+"px 'Noto Sans Telugu',Arial");
+  drawFitText(x,d.nameTe,tx+6*s,264*s,466*s,(46*s)+"px 'Noto Sans Telugu',Arial");
   drawFitText(x,d.nameEn,tx,340*s,606*s,(42*s)+"px Arial");
   x.font=(46*s)+"px 'Noto Sans Telugu',Arial";
   const dobTe="పుట్టిన తేదీ/";
-  x.fillText(dobTe,tx,398*s);
+  x.fillText(dobTe,tx+6*s,398*s);
   const dobW=x.measureText(dobTe).width;
   x.font=(42*s)+"px Arial";
-  x.fillText("DOB: "+d.dob,tx+dobW+6*s,404*s);
+  x.fillText("DOB: "+d.dob,tx+dobW+12*s,404*s);
   x.font=(46*s)+"px 'Noto Sans Telugu',Arial";
   const genTe=d.genderTe+"/ ";
-  x.fillText(genTe,tx,469*s);
+  x.fillText(genTe,tx+6*s,469*s);
   const genW=x.measureText(genTe).width;
   x.font=(42*s)+"px Arial";
-  x.fillText(d.gender,tx+genW+6*s,475*s);
+  x.fillText(d.gender,tx+genW+12*s,475*s);
   if(showPhone&&d.mobile){
     x.font=(55*s)+"px Arial";
     x.fillText("Mob: "+d.mobile,464*s,524*s);
