@@ -775,12 +775,40 @@ function roundedCard(c){
   if(x.roundRect)x.roundRect(0,0,c.width,c.height,r);else x.rect(0,0,c.width,c.height);
   x.clip();x.drawImage(c,0,0);return out;
 }
+function wrapLines(x,text,maxW){
+  const lines=[];let line="";
+  const pushWord=(w)=>{
+    while(x.measureText(w).width>maxW&&w.length>1){
+      let n=w.length;
+      while(n>1&&x.measureText(w.slice(0,n)).width>maxW)n--;
+      if(line){lines.push(line);line="";}
+      lines.push(w.slice(0,n));w=w.slice(n);
+    }
+    const t=line?line+" "+w:w;
+    if(x.measureText(t).width>maxW&&line){lines.push(line);line=w;}
+    else line=t;
+  };
+  for(const w of (text||"").split(/\s+/).filter(Boolean))pushWord(w);
+  if(line)lines.push(line);
+  return lines;
+}
 function wrapText(x,text,px,py,maxW,lineH){
-  const words=text.split(" ");let line="",y=py;
-  for(const w of words){const t=line?line+" "+w:w;
-    if(x.measureText(t).width>maxW&&line){x.fillText(line,px,y);line=w;y+=lineH;}
-    else line=t;}
-  if(line)x.fillText(line,px,y);return y;
+  const ls=wrapLines(x,text,maxW);
+  ls.forEach((l,i)=>x.fillText(l,px,py+i*lineH));
+  return py+Math.max(0,ls.length-1)*lineH;
+}
+function fitWrapText(x,text,px,py,maxW,maxH,baseFont){
+  // Auto-shrink font until every wrapped line fits maxH; never cut lines.
+  let size=baseFont,lines=[];
+  for(;size>=baseFont*0.55;size-=Math.max(1,baseFont*0.05)){
+    x.font=size+"px Arial";
+    lines=wrapLines(x,text,maxW);
+    if(lines.length*size*1.28<=maxH)break;
+  }
+  x.font=size+"px Arial";
+  const lineH=size*1.28;
+  lines.forEach((l,i)=>x.fillText(l,px,py+i*lineH));
+  return{size,lines:lines.length,endY:py+lines.length*lineH};
 }
 function aadhaarParse(items){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
@@ -876,17 +904,33 @@ function aadhaarParse(items){
     (!dobLine||Math.abs(l.y-dobLine.y)<25));
   if(genLine)gender=/FEMALE/.test(genLine.text)?"FEMALE":"MALE";
   else gender=/FEMALE/.test(text)?"FEMALE":"MALE";
-  // English address: right-column lines after "Address:" until number/VID/footer labels
+  // English address: right-column lines after "Address:" until PIN included.
+  // Do NOT stop at "Details as on:"/front-card segments: with a long address
+  // the state+PIN line sits below those segments in y order, and breaking
+  // there cuts "Andhra Pradesh - PIN" off the back card.
   let addr="";
-  const ai=lines.findIndex(l=>l.text==="Address:");
+  const ai=lines.findIndex(l=>/^Address:/.test(l.text)&&l.x>250);
   if(ai>=0){
-    const parts=[];
+    const ax=lines[ai].x,ay=lines[ai].y,parts=[];
+    const first=lines[ai].text.replace(/^Address:\s*/,"").trim();
+    if(first)parts.push(first);
     for(let i=ai+1;i<lines.length;i++){
-      const t=lines[i].text;
-      if(/^\d{4} \d{4} \d{4}/.test(t)||/VID|Details as on|Aadhaar no/.test(t))break;
-      if(lines[i].x>250&&t)parts.push(t);
+      const L=lines[i],t=L.text;
+      if(!t)continue;
+      if(ay-L.y>75)break; // below the back-card address block
+      if(Math.abs(L.x-ax)>40)continue; // same right column only
+      if(/^\d{4} \d{4} \d{4}/.test(t)||/^VID\b/.test(t))break;
+      if(/Details as on|Aadhaar no/i.test(t))continue;
+      parts.push(t);
+      if(/\b\d{6}\b/.test(t))break; // PIN line included: address complete
     }
     addr=parts.join(" ").replace(/\s+/g," ").trim();
+    if(addr&&!/\b\d{6}\b/.test(addr)){
+      // Fallback: append state+PIN from the letter block at the top.
+      const st=grab(/State:\s*([^,\n]+)/i);
+      const pin=grab(/PIN Code:\s*(\d{6})/i);
+      if(pin)addr=addr.replace(/,\s*$/,"")+", "+(st?st+" - ":"")+pin;
+    }
   }
   return{
     nameTe,nameEn,
@@ -998,10 +1042,10 @@ function aadhaarTemplateBack(back,d,W,H){
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
     x.fillText("Details as on: "+d.details,0,0);x.restore();x.textBaseline="top";}
   // Telugu address as image element (text layer script is unreliable), English re-typeset
-  pasteMultiply(x,relCrop(back,F(50),G(162),F(566),G(130)),80*s,235*s,800*s,170*s);
+  pasteMultiply(x,relCrop(back,F(50),G(158),F(566),G(138)),80*s,232*s,800*s,178*s);
   x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,425*s);
-  x.font=(40*s)+"px Arial";
-  wrapText(x,d.address||"",85*s,480*s,760*s,52*s);
+  // Fit all address lines above the Aadhaar number (770*s): shrink if long.
+  fitWrapText(x,d.address||"",85*s,478*s,760*s,272*s,40*s);
   const qr=relCrop(back,F(670),G(180),F(340),G(340));
   x.imageSmoothingEnabled=false;
   x.drawImage(qr,940*s,240*s,500*s,500*s);
