@@ -664,15 +664,24 @@ function aadhaarBg(W,H){
   return c;
 }
 function aadhaarRecolorBrush(el){
+  // Solid orange/green brush; fill each row's interior so source header
+  // text inside the brush is erased, everything else -> white (multiply-invisible).
   const x=el.getContext("2d"),w=el.width,h=el.height;
-  const im=x.getImageData(0,0,w,h),d=im.data;
+  const im=x.getImageData(0,0,w,h),d=im.data,cls=new Int8Array(w*h);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const k=(j*w+i)*4,r=d[k],g=d[k+1],b=d[k+2];
-    if(r>210&&g>110&&g<215&&b>60&&b<200&&r>g+40){d[k]=240;d[k+1]=125;d[k+2]=0;}
-    else if(g>150&&r>70&&r<210&&b>100&&g>r+25){d[k]=0;d[k+1]=176;d[k+2]=101;}
-    else if(r<120&&g<120&&b<120){
-      if(j<h*0.45){d[k]=240;d[k+1]=125;d[k+2]=0;}
-      else{d[k]=0;d[k+1]=176;d[k+2]=101;}
+    if(r>200&&g>90&&g<215&&b<200&&r>g+30)cls[j*w+i]=1;
+    else if(g>140&&r<215&&g>r+20)cls[j*w+i]=2;
+  }
+  for(let j=0;j<h;j++){
+    let lo=-1,hi=-1,n1=0,n2=0;
+    for(let i=0;i<w;i++){const c=cls[j*w+i];if(c){if(lo<0)lo=i;hi=i;c===1?n1++:n2++;}}
+    for(let i=0;i<w;i++){
+      const k=(j*w+i)*4;
+      if(lo>=0&&i>=lo&&i<=hi){
+        if(n1>=n2){d[k]=240;d[k+1]=125;d[k+2]=0;}
+        else{d[k]=0;d[k+1]=176;d[k+2]=101;}
+      }else{d[k]=255;d[k+1]=255;d[k+2]=255;}
     }
   }
   x.putImageData(im,0,0);return el;
@@ -680,7 +689,7 @@ function aadhaarRecolorBrush(el){
 function drawFitText(x,text,px,py,targetW,font,fill){
   x.save();x.font=font;x.fillStyle=fill||"#0a0a0a";x.textBaseline="top";
   const w=x.measureText(text).width||targetW;
-  x.translate(px,py);x.scale(targetW/w,1);x.fillText(text,0,0);x.restore();
+  x.translate(px,py);x.scale(Math.max(0.6,Math.min(1.15,targetW/w)),1);x.fillText(text,0,0);x.restore();
 }
 function pasteMultiply(ctx,el,dx,dy,dw,dh){
   // white parts of cropped element become transparent over gradient (multiply)
@@ -702,33 +711,45 @@ function wrapText(x,text,px,py,maxW,lineH){
     else line=t;}
   if(line)x.fillText(line,px,y);return y;
 }
-async function aadhaarData(pdf,mobileInput){
-  const page=await pdf.getPage(1);
-  const tc=await page.getTextContent();
-  const items=tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]}));
-  const text=items.map(i=>i.s).join(" ");
+function aadhaarParse(items,mobileInput){
+  // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
+  // join WITHOUT adding spaces (fragments already carry their spaces).
+  const lines=[];
+  for(const i of items.filter(i=>i.s).sort((a,b)=>b.y-a.y||a.x-b.x)){
+    const L=lines.find(l=>Math.abs(l.y-i.y)<1.5);
+    if(L)L.items.push(i);else lines.push({y:i.y,items:[i]});
+  }
+  for(const L of lines){
+    L.items.sort((a,b)=>a.x-b.x);
+    L.text=L.items.map(i=>i.s).join("").replace(/\0/g,"").replace(/\s+/g," ").trim();
+    L.x=Math.min(...L.items.map(i=>i.x));
+  }
+  const text=lines.map(l=>l.text).join("\n");
   const grab=(re)=>{const m=text.match(re);return m?m[1].trim():"";};
-  const telugu=items.filter(i=>/[\u0C00-\u0C7F]/.test(i.s)&&i.s.trim().length>3)
-    .sort((a,b)=>b.y-a.y);
-  const upper=items.filter(i=>/^[A-Z][A-Z .]{5,}$/.test(i.s.trim())&&
-    !/GOVERNMENT|INDIA|UNIQUE|IDENTIFICATION|AUTHORITY|ADDRESS/.test(i.s))
-    .sort((a,b)=>b.y-a.y);
-  // English address: items after "Address:" in lower half, right side
+  // Telugu name: longest all-Telugu line with >=2 words (not labels)
+  const nameTe=lines.map(l=>l.text)
+    .filter(t=>/^[\u0C00-\u0C7F ]+$/.test(t)&&t.split(" ").length>=2&&
+      !/చిరు|నామా|పురుషుడు|స్త్రీ|ప్రభుత్వం|విశిష్ట/.test(t))
+    .sort((a,b)=>b.length-a.length)[0]||"";
+  // English name: longest ALL-CAPS multi-word run, not headings/labels
+  const nameEn=(text.match(/[A-Z]{3,}(?: [A-Z]{2,}){1,4}/g)||[])
+    .filter(t=>!/GOVERNMENT|INDIA|UNIQUE|IDENTIFICATION|AUTHORITY|ADDRESS|DIST/.test(t))
+    .sort((a,b)=>b.length-a.length)[0]||"";
+  // English address: right-column lines after "Address:" until number/VID/footer labels
   let addr="";
-  const ai=items.findIndex(i=>/Address:/.test(i.s));
+  const ai=lines.findIndex(l=>l.text==="Address:");
   if(ai>=0){
     const parts=[];
-    for(let i=ai+1;i<items.length;i++){
-      const s=items[i].s.trim();
-      if(/^\d{4} \d{4} \d{4}$/.test(s)||/VID/.test(s))break;
-      if(s)parts.push(s);
+    for(let i=ai+1;i<lines.length;i++){
+      const t=lines[i].text;
+      if(/^\d{4} \d{4} \d{4}/.test(t)||/VID|Details as on|Aadhaar no/.test(t))break;
+      if(lines[i].x>250&&t)parts.push(t);
     }
     addr=parts.join(" ").replace(/\s+/g," ").trim();
   }
   return{
-    nameTe:telugu.length?telugu[0].s.trim():"",
-    nameEn:upper.length?upper[0].s.trim():"",
-    dob:grab(/DOB:\s*([\d\/]+)/),
+    nameTe,nameEn,
+    dob:grab(/DOB:\s*(\d{2}\/\d{2}\/\d{4})/),
     gender:/FEMALE/.test(text)?"FEMALE":"MALE",
     genderTe:/FEMALE/.test(text)?"స్త్రీ":"పురుషుడు",
     mobile:mobileInput||grab(/Mobile:\s*(\d{10})/),
@@ -738,6 +759,11 @@ async function aadhaarData(pdf,mobileInput){
     details:grab(/Details as on:\s*([\d\/]+)/i),
     address:addr
   };
+}
+async function aadhaarData(pdf,mobileInput){
+  const page=await pdf.getPage(1);
+  const tc=await page.getTextContent();
+  return aadhaarParse(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})),mobileInput);
 }
 function aadhaarTemplateFront(front,d,W,H,showPhone){
   // Coordinates measured pixel-close from Mana Seva 1600x1005 output.
@@ -807,36 +833,43 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   x.textAlign="left";x.fillStyle="#dc0000";
   x.font="bold "+(13*s)+"px Arial";
   x.fillText("UIDAIGO".repeat(70),0,882*s);
-  drawFitText(x,"నా ",405*s,896*s,95*s,"bold "+(78*s)+"px 'Noto Sans Telugu',Arial");
-  drawFitText(x,"ఆధార్,",502*s,896*s,250*s,"bold "+(78*s)+"px 'Noto Sans Telugu',Arial","#dc0000");
-  drawFitText(x," నా గుర్తింపు",754*s,896*s,442*s,"bold "+(78*s)+"px 'Noto Sans Telugu',Arial");
+  drawFitText(x,"నా ",405*s,902*s,95*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial");
+  drawFitText(x,"ఆధార్,",502*s,902*s,250*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial","#dc0000");
+  drawFitText(x," నా గుర్తింపు",754*s,902*s,442*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial");
   return roundedCard(c);
 }
 function aadhaarTemplateBack(back,d,W,H){
   const c=aadhaarBg(W,H),x=c.getContext("2d"),s=W/1600;
-  x.fillStyle="#111";
-  pasteMultiply(x,relCrop(back,0.06,0.055,0.085,0.145),95*s,25*s,150*s,175*s);
-  pasteMultiply(x,relCrop(back,0.20,0.065,0.55,0.125),330*s,35*s,880*s,145*s);
-  pasteMultiply(x,relCrop(back,0.845,0.055,0.115,0.145),1330*s,25*s,205*s,175*s);
+  const F=(n)=>n/1199, G=(n)=>n/710;
+  x.fillStyle="#111";x.textBaseline="top";
+  const emb=relCrop(back,F(50),G(38),F(72),G(105));
+  pasteMultiply(x,emb,95*s,25*s,130*s,190*s);
+  pasteMultiply(x,emb,95*s,25*s,130*s,190*s);
+  pasteMultiply(x,aadhaarRecolorBrush(relCrop(back,F(215),G(38),F(640),G(92))),
+    300*s,42*s,960*s,140*s);
+  pasteMultiply(x,relCrop(back,F(880),G(35),F(172),G(112)),1270*s,20*s,300*s,215*s);
+  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",430*s,52*s,700*s,(46*s)+"px 'Noto Sans Telugu',Arial");
+  drawFitText(x,"Unique Identification Authority of India",400*s,122*s,760*s,(44*s)+"px Arial");
   if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
-    x.font=(34*s)+"px Arial";x.fillText("Details as on: "+d.details,0,0);x.restore();}
+    x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
+    x.fillText("Details as on: "+d.details,0,0);x.restore();x.textBaseline="top";}
   // Telugu address as image element (text layer script is unreliable), English re-typeset
-  pasteMultiply(x,relCrop(back,0.055,0.235,0.44,0.20),85*s,245*s,720*s,205*s);
-  x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,510*s);
+  pasteMultiply(x,relCrop(back,F(50),G(162),F(566),G(130)),80*s,235*s,800*s,170*s);
+  x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,425*s);
   x.font=(40*s)+"px Arial";
-  wrapText(x,d.address||"",85*s,565*s,720*s,52*s);
-  const qr=relCrop(back,0.565,0.235,0.335,0.475);
+  wrapText(x,d.address||"",85*s,480*s,760*s,52*s);
+  const qr=relCrop(back,F(670),G(180),F(340),G(340));
   x.imageSmoothingEnabled=false;
-  x.drawImage(qr,930*s,245*s,520*s,520*s);
+  x.drawImage(qr,940*s,240*s,500*s,500*s);
   x.imageSmoothingEnabled=true;
   x.font="bold "+(72*s)+"px Arial";x.textAlign="center";
-  x.fillText(d.aadhaar,800*s,862*s);
+  x.fillText(d.aadhaar,800*s,770*s);
   x.font=(36*s)+"px Arial";
-  if(d.vid)x.fillText("VID: "+d.vid,800*s,905*s);
+  if(d.vid)x.fillText("VID: "+d.vid,800*s,852*s);
   x.textAlign="left";x.fillStyle="#dc0000";x.font="bold "+(13*s)+"px Arial";
-  x.fillText("UIDAIGO".repeat(60),0,930*s);
+  x.fillText("UIDAIGO".repeat(60),0,902*s);
   x.fillStyle="#111";x.font="bold "+(38*s)+"px Arial";x.textAlign="center";
-  x.fillText("☎ 1947    |    ✉ help@uidai.gov.in    |    🌐 www.uidai.gov.in",800*s,978*s);
+  x.fillText("☎ 1947    |    ✉ help@uidai.gov.in    |    www.uidai.gov.in",800*s,930*s);
   x.textAlign="left";
   return roundedCard(c);
 }
