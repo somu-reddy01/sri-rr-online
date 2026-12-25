@@ -783,11 +783,14 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   if(d.issued){x.save();x.translate(68*s,744*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
     x.fillText("Aadhaar No. Issued: "+d.issued,0,0);x.restore();}
-  const photo=relCrop(front,F(222),G(178),F(205),G(292));
+  const photo=relCrop(front,F(238),G(173),F(215),G(264));
+  x.fillStyle="#fff";x.fillRect(70*s,280*s,374*s,462*s);
   x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
-  x.drawImage(photo,81*s,281*s,352*s,462*s);
-  x.strokeStyle="#3c3c3c";x.lineWidth=2*s;x.setLineDash([3*s,3*s]);
-  x.strokeRect(76*s,276*s,362*s,472*s);x.setLineDash([]);
+  x.drawImage(photo,78*s,288*s,358*s,446*s);
+  x.fillStyle="#282828";x.font="bold "+(7*s)+"px Arial";x.textBaseline="top";
+  for(let xx=70;xx<444;xx+=28){x.fillText("UIDAIGO",xx*s,280*s);x.fillText("UIDAIGO",xx*s,736*s);}
+  for(let yy=280;yy<742;yy+=28){[70,438].forEach(xx=>{x.save();x.translate((xx+6)*s,(yy+28)*s);x.rotate(-Math.PI/2);x.fillText("UIDAIGO",0,0);x.restore();});}
+  x.fillStyle="#0a0a0a";
   const sm=document.createElement("canvas");sm.width=330;sm.height=370;
   const sx=sm.getContext("2d");sx.filter="grayscale(1)";
   sx.drawImage(photo,0,0,330,370);
