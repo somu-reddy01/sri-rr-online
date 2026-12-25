@@ -56,6 +56,18 @@ input,select,textarea{font-family:inherit;font-size:16px;padding:11px 12px;borde
 .stat .lbl{color:var(--muted);font-weight:600}
 /* services */
 .cat-title{font-size:20px;font-weight:900;color:var(--navy);margin:20px 0 10px;border-left:6px solid var(--saffron);padding-left:10px}
+.cat-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.cat-card{background:#fff;border:1px solid var(--border);border-top:5px solid var(--blue);border-radius:14px;padding:20px 10px;text-align:center;cursor:pointer;box-shadow:0 2px 8px rgba(11,42,91,.05);transition:transform .15s,box-shadow .15s}
+.cat-card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(11,42,91,.14)}
+.cat-card .icon{font-size:42px}
+.cat-card h3{margin:8px 0 4px;font-size:18px;color:var(--navy)}
+.cat-card .small{color:var(--muted);font-size:13px}
+.cat-card .price{display:inline-block;margin-top:8px;background:#e8f7ee;color:#00703c;font-weight:800;font-size:13px;padding:4px 12px;border-radius:20px}
+.back-btn{background:var(--navy);color:#fff;border:none;padding:11px 20px;border-radius:10px;font-size:16px;font-weight:700;margin-bottom:12px}
+.svc-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.svc-head h2{margin:0;color:var(--navy);font-size:26px}
+@media(max-width:900px){.cat-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.cat-grid{grid-template-columns:repeat(2,1fr)}}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .svc{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;text-align:center;box-shadow:0 2px 8px rgba(11,42,91,.05)}
 .svc .icon{font-size:34px}
@@ -109,7 +121,9 @@ th{background:var(--navy);color:#fff}
   <aside class="sidebar" id="sidebar">
     <h4>Main Menu</h4>
     <button class="nav-btn active" data-sec="overview" onclick="showSection('overview',this)">🏠 Overview</button>
-    <button class="nav-btn" data-sec="services" onclick="showSection('services',this)">🛠️ All Services</button>
+    <button class="nav-btn" data-sec="services" onclick="showCategories(this)">🛠️ All Services</button>
+    <h4>Services</h4>
+    <div id="sidebarCats"></div>
     <h4>Wallet</h4>
     <button class="nav-btn" data-sec="transactions" onclick="showSection('transactions',this)">🧾 Transactions</button>
     <button class="nav-btn" data-sec="addpoints" onclick="showSection('addpoints',this)">➕ Add Points</button>
@@ -138,18 +152,22 @@ th{background:var(--navy);color:#fff}
         <div class="stat"><div class="num" id="statToday">0</div><div class="lbl">Today Conversions</div></div>
         <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Total Conversions</div></div>
       </div>
+      <div class="cat-title" style="margin-top:4px">🛠️ Services — category select cheyandi</div>
+      <div class="cat-grid" id="catGrid"></div>
       <div class="card">
         <h3 style="margin-top:0;color:var(--navy)">Recent Transactions</h3>
         <div style="overflow-x:auto"><table id="myTxRecent"></table></div>
-        <button class="btn" style="margin-top:12px" onclick="showSection('services')">🛠️ All Services Open Cheyandi</button>
+        <button class="btn" style="margin-top:12px" onclick="showCategories()">🛠️ All Services Open Cheyandi</button>
       </div>
     </section>
 
     <section id="sec-services" class="section">
       <input type="file" id="f" accept="application/pdf" multiple style="display:none">
+      <div id="svcHead"></div>
       <div id="s"></div>
+      <div id="catList"></div>
       <div id="converters"></div>
-      <button class="convert-all" onclick="convertAll()">Convert All</button>
+      <button class="convert-all" id="convertAllBtn" onclick="convertAll()">Convert All</button>
       <div id="ocrBox" class="card" style="display:none;text-align:left">
         <h3 style="text-align:center">Image to Text Result — copy cheyachu</h3>
         <textarea id="ocrText" rows="12"></textarea>

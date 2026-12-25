@@ -16,23 +16,62 @@ let me=null,pendingMode="DL",pendingReplace=true,busy=false;
 const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
 
-const CATEGORIES=[["🪪 License",["DL"]],["🚗 Vehicle",["RC","RC2","RC3"]],
-["💳 PVC Cards",["ABHA","VOTER","PAN","AADHAAR"]],
-["📄 Documents",["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT"]],
-["🧰 Tools",["PASSPORT","RESIZE","IMG_COMPRESS","QR","AGE"]]];
+const CATEGORIES=[
+{key:"aadhaar",icon:"🆔",name:"Aadhaar",desc:"Aadhaar PVC Card",price:"1 Point",modes:["AADHAAR"]},
+{key:"dl",icon:"🪪",name:"DL",desc:"Driving Licence",price:"1 Point",modes:["DL"]},
+{key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — 3 types",price:"1 Point",modes:["RC","RC2","RC3"]},
+{key:"abha",icon:"🏥",name:"ABHA",desc:"ABHA Card",price:"1 Point",modes:["ABHA"]},
+{key:"voter",icon:"🗳️",name:"Voter",desc:"Voter ID Card",price:"1 Point",modes:["VOTER"]},
+{key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
+{key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT"]},
+{key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS"]},
+{key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
+{key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
 const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
-$("converters").innerHTML=CATEGORIES.map(([cat,modes])=>
- `<div class="cat-title">${cat}</div><div class="grid">`+modes.map(m=>
- `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
+function svcCard(m){
+ return `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
  ((m==="QR"||m==="AGE")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
  `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
  `<button class="convert" onclick="convertOne('${m}')">${MODE_LABELS[m]}</button>`+
  (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
- `<div class="file-list" id="list-${m}"></div></div>`).join("")+"</div>").join("");
+ `<div class="file-list" id="list-${m}"></div></div>`;
+}
+function catCard(c){
+ return `<div class="cat-card" onclick="openCategory('${c.key}')"><div class="icon">${c.icon}</div>`+
+ `<h3>${c.name}</h3><div class="small">${c.desc}</div><span class="price">${c.price}</span></div>`;
+}
+// converters rendered once per category page (hidden) so file queues/inputs stay safe
+$("converters").innerHTML=CATEGORIES.map(c=>
+ `<div class="cat-page" id="catpage-${c.key}" style="display:none"><div class="grid">`+
+ c.modes.map(svcCard).join("")+"</div></div>").join("");
+const catCardsHtml=CATEGORIES.map(catCard).join("");
+if($("catGrid"))$("catGrid").innerHTML=catCardsHtml;
+if($("catList"))$("catList").innerHTML=`<div class="cat-grid">${catCardsHtml}</div>`;
+if($("sidebarCats"))$("sidebarCats").innerHTML=CATEGORIES.map(c=>
+ `<button class="nav-btn" data-cat="${c.key}" onclick="openCategory('${c.key}')">${c.icon} ${c.name}</button>`).join("");
+let currentCat=null;
+function showCategories(btn){
+  currentCat=null;showSection("services",btn);
+  $("svcHead").innerHTML=`<div class="svc-head"><h2>🛠️ All Services</h2></div><div class="cat-title">Category select cheyandi</div>`;
+  $("catList").style.display="block";
+  document.querySelectorAll(".cat-page").forEach(x=>x.style.display="none");
+  $("convertAllBtn").style.display="none";
+  document.querySelectorAll("#sidebarCats .nav-btn").forEach(x=>x.classList.remove("active"));
+}
+function openCategory(key){
+  const c=CATEGORIES.find(x=>x.key===key);if(!c)return;
+  currentCat=key;showSection("services");
+  $("svcHead").innerHTML=`<button class="back-btn" onclick="showCategories()">⬅ Back — All Services</button>`+
+   `<div class="svc-head"><h2>${c.icon} ${c.name}</h2><span class="small" style="color:var(--muted)">${c.desc}</span></div>`;
+  $("catList").style.display="none";
+  document.querySelectorAll(".cat-page").forEach(x=>x.style.display=(x.id==="catpage-"+key)?"block":"none");
+  $("convertAllBtn").style.display=(c.modes.length>1)?"block":"none";
+  document.querySelectorAll("#sidebarCats .nav-btn").forEach(x=>x.classList.toggle("active",x.dataset.cat===key));
+}
 function showSection(name,btn){
   document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="sec-"+name));
   document.querySelectorAll(".nav-btn[data-sec]").forEach(x=>x.classList.toggle("active",x.dataset.sec===name));
