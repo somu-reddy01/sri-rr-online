@@ -609,6 +609,7 @@ async function convertPan(){
   }
   return true;
 }
+// ---- Aadhaar PVC: New Design = Mana Seva-style template render (1600x1005 base) ----
 function aadhaarGradient(c){
   const x=c.getContext("2d");
   const g=x.createLinearGradient(0,0,0,c.height);
@@ -619,7 +620,6 @@ function aadhaarGradient(c){
 }
 function aadhaarInsertMobile(front,mobile){
   if(!mobile)return front;
-  // find top edge of the red disclaimer box: first row (lower half) with many red pixels
   const w=front.width,h=front.height;
   const d=front.getContext("2d").getImageData(0,0,w,h).data;
   let cutY=Math.round(h*0.60);
@@ -634,7 +634,6 @@ function aadhaarInsertMobile(front,mobile){
   x.fillStyle="#fff6dc";x.fillRect(0,0,w,h+strip);
   x.drawImage(front,0,0,w,cutY,0,0,w,cutY);
   x.drawImage(front,0,cutY,w,h-cutY,0,cutY+strip,w,h-cutY);
-  // keep photo column continuous (only red-box side shifts down)
   x.drawImage(front,0,cutY,Math.round(w*0.325),h-cutY,0,cutY,Math.round(w*0.325),h-cutY);
   x.fillStyle="#111";x.font="bold "+Math.round(h*0.052)+"px Arial";
   x.textBaseline="middle";
@@ -647,13 +646,156 @@ function aadhaarCardSize(src,W,H){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
   ctx.drawImage(src,0,0,W,H);return out;
 }
+function relCrop(c,x,y,w,h){return cropCanvas(c,c.width*x,c.height*y,c.width*(x+w),c.height*(y+h));}
+function aadhaarBg(W,H){
+  const c=document.createElement("canvas");c.width=W;c.height=H;
+  const x=c.getContext("2d"),s=W/1600;
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,"#fdf0d6");g.addColorStop(0.55,"#f7f3da");g.addColorStop(1,"#bee8cd");
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.strokeStyle="rgba(175,165,145,0.28)";x.lineWidth=Math.max(1,s);
+  for(const[cx,cy]of[[1250,430],[1150,540],[260,830],[1450,760]]){
+    for(let i=0;i<18;i++){const r=(60+i*16)*s;
+      x.beginPath();x.ellipse(cx*s,cy*s,r*1.4,r,0,0,Math.PI*2);x.stroke();}
+  }
+  return c;
+}
+function pasteMultiply(ctx,el,dx,dy,dw,dh){
+  // white parts of cropped element become transparent over gradient (multiply)
+  ctx.save();ctx.globalCompositeOperation="multiply";
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(el,dx,dy,dw,dh);ctx.restore();
+}
+function roundedCard(c){
+  const out=document.createElement("canvas");out.width=c.width;out.height=c.height;
+  const x=out.getContext("2d");x.fillStyle="white";x.fillRect(0,0,c.width,c.height);
+  const r=c.width*0.028;x.beginPath();
+  if(x.roundRect)x.roundRect(0,0,c.width,c.height,r);else x.rect(0,0,c.width,c.height);
+  x.clip();x.drawImage(c,0,0);return out;
+}
+function wrapText(x,text,px,py,maxW,lineH){
+  const words=text.split(" ");let line="",y=py;
+  for(const w of words){const t=line?line+" "+w:w;
+    if(x.measureText(t).width>maxW&&line){x.fillText(line,px,y);line=w;y+=lineH;}
+    else line=t;}
+  if(line)x.fillText(line,px,y);return y;
+}
+async function aadhaarData(pdf,mobileInput){
+  const page=await pdf.getPage(1);
+  const tc=await page.getTextContent();
+  const items=tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]}));
+  const text=items.map(i=>i.s).join(" ");
+  const grab=(re)=>{const m=text.match(re);return m?m[1].trim():"";};
+  const telugu=items.filter(i=>/[\u0C00-\u0C7F]/.test(i.s)&&i.s.trim().length>3)
+    .sort((a,b)=>b.y-a.y);
+  const upper=items.filter(i=>/^[A-Z][A-Z .]{5,}$/.test(i.s.trim())&&
+    !/GOVERNMENT|INDIA|UNIQUE|IDENTIFICATION|AUTHORITY|ADDRESS/.test(i.s))
+    .sort((a,b)=>b.y-a.y);
+  // English address: items after "Address:" in lower half, right side
+  let addr="";
+  const ai=items.findIndex(i=>/Address:/.test(i.s));
+  if(ai>=0){
+    const parts=[];
+    for(let i=ai+1;i<items.length;i++){
+      const s=items[i].s.trim();
+      if(/^\d{4} \d{4} \d{4}$/.test(s)||/VID/.test(s))break;
+      if(s)parts.push(s);
+    }
+    addr=parts.join(" ").replace(/\s+/g," ").trim();
+  }
+  return{
+    nameTe:telugu.length?telugu[0].s.trim():"",
+    nameEn:upper.length?upper[0].s.trim():"",
+    dob:grab(/DOB:\s*([\d\/]+)/),
+    gender:/FEMALE/.test(text)?"FEMALE":"MALE",
+    genderTe:/FEMALE/.test(text)?"స్త్రీ":"పురుషుడు",
+    mobile:mobileInput||grab(/Mobile:\s*(\d{10})/),
+    aadhaar:grab(/(\d{4} \d{4} \d{4})/),
+    vid:grab(/VID\s*:\s*([\d ]{14,19})/).replace(/\s+/g," ").trim(),
+    issued:grab(/issued:\s*([\d\/]+)/i),
+    details:grab(/Details as on:\s*([\d\/]+)/i),
+    address:addr
+  };
+}
+function aadhaarTemplateFront(front,d,W,H,showPhone){
+  const c=aadhaarBg(W,H),x=c.getContext("2d"),s=W/1600;
+  x.fillStyle="#111";x.textBaseline="alphabetic";
+  pasteMultiply(x,relCrop(front,0.135,0.055,0.085,0.145),95*s,25*s,150*s,175*s);
+  pasteMultiply(x,relCrop(front,0.305,0.065,0.52,0.125),330*s,35*s,880*s,145*s);
+  pasteMultiply(x,relCrop(front,0.845,0.055,0.115,0.145),1330*s,25*s,205*s,175*s);
+  if(d.issued){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
+    x.font=(34*s)+"px Arial";x.fillText("Aadhaar No. Issued: "+d.issued,0,0);x.restore();}
+  const photo=relCrop(front,0.198,0.245,0.182,0.375);
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+  x.drawImage(photo,85*s,255*s,400*s,540*s);
+  x.strokeStyle="#444";x.lineWidth=2*s;x.setLineDash([3*s,3*s]);
+  x.strokeRect(80*s,250*s,410*s,550*s);x.setLineDash([]);
+  // small B/W photo + number (right side, like Mana Seva)
+  const sm=document.createElement("canvas");sm.width=165;sm.height=200;
+  const sx=sm.getContext("2d");sx.filter="grayscale(1)";
+  sx.drawImage(photo,0,0,165,200);
+  x.drawImage(sm,1360*s,300*s,165*s,200*s);
+  x.font=(24*s)+"px Arial";x.fillText(d.aadhaar,1352*s,528*s);
+  const tx=525*s;
+  x.font=(46*s)+"px 'Noto Sans Telugu',Arial";
+  x.fillText(d.nameTe,tx,292*s,800*s);
+  x.font=(44*s)+"px Arial";x.fillText(d.nameEn,tx,362*s,800*s);
+  x.font=(44*s)+"px 'Noto Sans Telugu',Arial";
+  x.fillText("పుట్టిన తేదీ/DOB: "+d.dob,tx,432*s,800*s);
+  x.fillText(d.genderTe+"/ "+d.gender,tx,502*s,800*s);
+  if(showPhone&&d.mobile){x.font=(58*s)+"px Arial";
+    x.fillText("Mob: "+d.mobile,tx,575*s,800*s);}
+  x.strokeStyle="#dc0000";x.lineWidth=3*s;
+  x.strokeRect(525*s,610*s,1020*s,180*s);
+  x.font=(27*s)+"px 'Noto Sans Devanagari',Arial";
+  wrapText(x,"आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।",545*s,645*s,980*s,34*s);
+  x.font=(28*s)+"px Arial";
+  wrapText(x,"Aadhaar is proof of identity, not of citizenship or date of birth. It should be used with verification (online authentication, or scanning of QR code / offline XML).",545*s,722*s,980*s,34*s);
+  x.font="bold "+(72*s)+"px Arial";x.textAlign="center";
+  x.fillText(d.aadhaar,1010*s,862*s);
+  x.font=(36*s)+"px Arial";
+  if(d.vid)x.fillText("VID: "+d.vid,1010*s,905*s);
+  x.textAlign="left";x.fillStyle="#dc0000";x.font="bold "+(13*s)+"px Arial";
+  x.fillText("UIDAIGO".repeat(60),0,930*s);
+  x.fillStyle="#111";
+  pasteMultiply(x,relCrop(front,0.32,0.925,0.36,0.05),430*s,935*s,740*s,65*s);
+  return roundedCard(c);
+}
+function aadhaarTemplateBack(back,d,W,H){
+  const c=aadhaarBg(W,H),x=c.getContext("2d"),s=W/1600;
+  x.fillStyle="#111";
+  pasteMultiply(x,relCrop(back,0.06,0.055,0.085,0.145),95*s,25*s,150*s,175*s);
+  pasteMultiply(x,relCrop(back,0.20,0.065,0.55,0.125),330*s,35*s,880*s,145*s);
+  pasteMultiply(x,relCrop(back,0.845,0.055,0.115,0.145),1330*s,25*s,205*s,175*s);
+  if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
+    x.font=(34*s)+"px Arial";x.fillText("Details as on: "+d.details,0,0);x.restore();}
+  // Telugu address as image element (text layer script is unreliable), English re-typeset
+  pasteMultiply(x,relCrop(back,0.055,0.235,0.44,0.20),85*s,245*s,720*s,205*s);
+  x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,510*s);
+  x.font=(40*s)+"px Arial";
+  wrapText(x,d.address||"",85*s,565*s,720*s,52*s);
+  const qr=relCrop(back,0.565,0.235,0.335,0.475);
+  x.imageSmoothingEnabled=false;
+  x.drawImage(qr,930*s,245*s,520*s,520*s);
+  x.imageSmoothingEnabled=true;
+  x.font="bold "+(72*s)+"px Arial";x.textAlign="center";
+  x.fillText(d.aadhaar,800*s,862*s);
+  x.font=(36*s)+"px Arial";
+  if(d.vid)x.fillText("VID: "+d.vid,800*s,905*s);
+  x.textAlign="left";x.fillStyle="#dc0000";x.font="bold "+(13*s)+"px Arial";
+  x.fillText("UIDAIGO".repeat(60),0,930*s);
+  x.fillStyle="#111";x.font="bold "+(38*s)+"px Arial";x.textAlign="center";
+  x.fillText("☎ 1947    |    ✉ help@uidai.gov.in    |    🌐 www.uidai.gov.in",800*s,978*s);
+  x.textAlign="left";
+  return roundedCard(c);
+}
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
   const pw=$("opt-aadhaar-pw").value.trim(),mobile=$("opt-aadhaar-mobile").value.trim();
   const showPhone=$("opt-aadhaar-showphone").value==="yes";
   const newDesign=$("opt-aadhaar-design").value==="new";
-  const QUALITY={normal:[1006,638,0.92,4],good:[1509,957,0.95,6],high:[2012,1276,0.98,8],super:[3018,1914,1.0,12]};
+  const QUALITY={normal:[1006,632,0.92,4],good:[1600,1005,0.97,6],high:[2012,1264,0.98,8],super:[3200,2010,1.0,12]};
   const [W,H,JQ,SCALE]=QUALITY[$("opt-aadhaar-quality").value]||QUALITY.good;
   for(const file of files){
     statusEl.textContent="Converting Aadhaar PVC: "+file.name+" ...";
@@ -662,16 +804,26 @@ async function convertAadhaar(){
     try{pdf=await pdfjsLib.getDocument(pw?{data,password:pw}:{data}).promise;}
     catch(e){throw new Error(file.name+": password wrong / PDF open avvaledu. Correct password enter cheyyi. Points deduct avvaledu.");}
     const c=await renderPage(pdf,1,SCALE);
-    // e-Aadhaar: card front bottom-left, back bottom-right of A4 page
     let front=cropCanvas(c,c.width*0.025,c.height*0.715,c.width*0.495,c.height*0.93);
     let back=cropCanvas(c,c.width*0.505,c.height*0.715,c.width*0.975,c.height*0.93);
-    if(showPhone)front=aadhaarInsertMobile(front,mobile);
-    if(newDesign){front=aadhaarGradient(front);back=aadhaarGradient(back);}
-    const frontCard=aadhaarCardSize(front,W,H),backCard=aadhaarCardSize(back,W,H);
-    // A4 template: front + back stacked on one A4 sheet (2480x3508 @300dpi)
+    let frontCard,backCard;
+    if(newDesign){
+      const d=await aadhaarData(pdf,mobile);
+      if(d.aadhaar&&d.nameEn){
+        frontCard=aadhaarTemplateFront(front,d,W,H,showPhone);
+        backCard=aadhaarTemplateBack(back,d,W,H);
+      }else{ // fallback: crop + gradient
+        if(showPhone)front=aadhaarInsertMobile(front,mobile);
+        frontCard=aadhaarCardSize(aadhaarGradient(front),W,H);
+        backCard=aadhaarCardSize(aadhaarGradient(back),W,H);
+      }
+    }else{
+      if(showPhone)front=aadhaarInsertMobile(front,mobile);
+      frontCard=aadhaarCardSize(front,W,H);backCard=aadhaarCardSize(back,W,H);
+    }
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=641,cx=(2480-cw)/2; // 85.6x54.2mm PVC size @300dpi
+    const cw=1011,ch=641,cx=(2480-cw)/2;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,300,cw,ch);
     ax.drawImage(backCard,cx,300+ch+120,cw,ch);
@@ -682,7 +834,7 @@ async function convertAadhaar(){
     const a4Blob=await canvasJpegBlob(a4,0.95);
     const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
       width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
-    await chargeOne("AADHAAR"); // 1 point, only after success (wrong password = no charge)
+    await chargeOne("AADHAAR");
     const base=baseName(file.name);
     await downloadBlob(frontBlob,base+"_aadhaar_front.jpg");
     await downloadBlob(backBlob,base+"_aadhaar_back.jpg");
