@@ -507,6 +507,7 @@ function extraControls(m){
     `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Brightness</label><select id="opt-passport-enhance" ${inp}><option value="original" selected>Original brightness</option><option value="auto">Auto brightness / contrast</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Name + Date Strip</label><select id="opt-passport-strip" ${inp}><option value="no" selected>No strip</option><option value="yes">Name + Date strip add cheyyi</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Cut Border</label><select id="opt-passport-border" ${inp}><option value="yes" selected>Cut border include</option><option value="no">No border</option></select>`+
     `<input id="opt-passport-name" placeholder="Name (strip kosam)" ${inp}><input id="opt-passport-date" type="date" ${inp}>`+
     `<div style="font-size:12px;margin:2px">AI background change: person ni detect chesi background marchutundi. First time internet kavali.</div>`;
   if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="ssc_photo">SSC Photo 413x531, 50KB</option><option value="ssc_sign">SSC Signature 472x236, 20KB</option><option value="upsc_photo">UPSC Photo 350x350, 300KB</option><option value="bank_photo">Bank/IBPS Photo 200x230, 50KB</option><option value="bank_sign">Bank/IBPS Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
@@ -762,6 +763,10 @@ function passportNameDateStrip(canvas,name,dateText){
   if(dateText){x.font="bold 24px Arial";x.fillText(dateText,W/2,name?H-22:H-stripH/2);}
   return canvas;
 }
+function passportCutBorder(x,px,py,w,h){
+  x.save();x.strokeStyle="#8a8a8a";x.lineWidth=2;
+  x.strokeRect(px+1,py+1,w-2,h-2);x.restore();
+}
 async function convertPassport(){
   const files=[...queues.PASSPORT];
   if(!files.length){statusEl.textContent="Choose File first for Passport Photo";return false;}
@@ -770,6 +775,7 @@ async function convertPassport(){
   const copiesEl=$("opt-passport-copies");const copies=copiesEl?parseInt(copiesEl.value,10)||8:8;
   const enhanceEl=$("opt-passport-enhance");const autoEnhance=enhanceEl&&enhanceEl.value==="auto";
   const stripEl=$("opt-passport-strip");const wantStrip=stripEl&&stripEl.value==="yes";
+  const borderEl=$("opt-passport-border");const wantBorder=!borderEl||borderEl.value!=="no";
   const stripName=wantStrip?($("opt-passport-name").value||"").trim().toUpperCase():"";
   const stripDateRaw=wantStrip?($("opt-passport-date").value||""):"";
   const stripDate=stripDateRaw?stripDateRaw.split("-").reverse().join("/"):"";
@@ -787,7 +793,7 @@ async function convertPassport(){
       if(wantStrip)passportNameDateStrip(one,stripName,stripDate);
       await chargeOne("PASSPORT");
       const base=baseName(file.name);
-      if(sheet==="single"){await downloadCanvas(one,base+"_passport.jpg");}
+      if(sheet==="single"){if(wantBorder)passportCutBorder(ox,0,0,413,531);await downloadCanvas(one,base+"_passport.jpg");}
       else{
         const sh=document.createElement("canvas");
         if(sheet==="a4"){sh.width=2480;sh.height=3508;}else{sh.width=1800;sh.height=1200;}
@@ -795,14 +801,20 @@ async function convertPassport(){
         x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
         if(copies===8){ // approved 8-copy layout, unchanged
           const cols=4,rows=2,gapX=(sh.width-cols*413)/(cols+1),gapY=sheet==="a4"?70:(sh.height-rows*531)/3;
-          for(let r=0;r<rows;r++)for(let cI=0;cI<cols;cI++)
-            x.drawImage(one,gapX+cI*(413+gapX),gapY+r*(531+gapY));
+          for(let r=0;r<rows;r++)for(let cI=0;cI<cols;cI++){
+            const px=gapX+cI*(413+gapX),py=gapY+r*(531+gapY);
+            x.drawImage(one,px,py);
+            if(wantBorder)passportCutBorder(x,px,py,413,531);
+          }
         }else{
           const L=passportLayout(sheet,copies);
           const gridW=L.cols*L.photoW+(L.cols-1)*L.gap,gridH=L.rows*L.photoH+(L.rows-1)*L.gap;
           const startX=(sh.width-gridW)/2,startY=(sh.height-gridH)/2;let placed=0;
-          for(let r=0;r<L.rows&&placed<copies;r++)for(let cI=0;cI<L.cols&&placed<copies;cI++,placed++)
-            x.drawImage(one,startX+cI*(L.photoW+L.gap),startY+r*(L.photoH+L.gap),L.photoW,L.photoH);
+          for(let r=0;r<L.rows&&placed<copies;r++)for(let cI=0;cI<L.cols&&placed<copies;cI++,placed++){
+            const px=startX+cI*(L.photoW+L.gap),py=startY+r*(L.photoH+L.gap);
+            x.drawImage(one,px,py,L.photoW,L.photoH);
+            if(wantBorder)passportCutBorder(x,px,py,L.photoW,L.photoH);
+          }
         }
         await downloadCanvas(sh,base+"_passport_"+copies+"copies.jpg");
         const blob=await canvasJpegBlob(sh,0.95);
