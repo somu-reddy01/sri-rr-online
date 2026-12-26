@@ -164,6 +164,8 @@ async function resetPw(id){
   catch(e){alert(e.message);}
 }
 // ---- converter (same crops as the offline app) ----
+let aadhaarPwAuto=""; // last auto-filled Aadhaar password (user can edit the field)
+function aadhaarPwFromName(name){return String(name||"").replace(/\.[^.]+$/,"").slice(0,8);}
 function pick(mode,replace){pendingMode=mode;pendingReplace=replace;fileInput.value="";
   fileInput.accept=IMAGE_MODES.has(mode)?"image/*":".pdf,application/pdf";fileInput.click();}
 fileInput.addEventListener("change",()=>{
@@ -172,6 +174,9 @@ fileInput.addEventListener("change",()=>{
     ?(x.type.startsWith("image/")||/\.(jpe?g|png|webp|bmp|gif)$/i.test(x.name))
     :(/\.pdf$/i.test(x.name)||x.type==="application/pdf"));
   if(pendingReplace)queues[pendingMode]=files;else queues[pendingMode].push(...files);
+  if(pendingMode==="AADHAAR"&&files.length){ // auto password = file name first 8 letters, still editable
+    aadhaarPwAuto=aadhaarPwFromName(files[0].name);
+    const pwEl=$("opt-aadhaar-pw");if(pwEl)pwEl.value=aadhaarPwAuto;}
   fileInput.value="";renderLists();
   statusEl.textContent=files.length?pendingMode+": "+queues[pendingMode].length+" file(s) ready"
     :(wantImage?"No image selected":"No PDF selected");
@@ -1267,7 +1272,8 @@ function aadhaarTemplateBack(back,d,W,H){
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
-  const pw=$("opt-aadhaar-pw").value.trim();
+  const pwTyped=$("opt-aadhaar-pw").value.trim();
+  const pwEdited=pwTyped!==aadhaarPwAuto; // user edited/cleared field: use typed value as-is
   const showPhone=$("opt-aadhaar-showphone").value==="yes";
   const newDesign=$("opt-aadhaar-design").value==="new";
   const QUALITY={normal:[1006,632,0.92,4],good:[1600,1005,0.97,6],high:[2012,1264,0.98,8],super:[3200,2010,1.0,12]};
@@ -1276,6 +1282,7 @@ async function convertAadhaar(){
     statusEl.textContent="Converting Aadhaar PVC: "+file.name+" ...";
     const data=await file.arrayBuffer();
     let pdf;
+    const pw=pwEdited?pwTyped:aadhaarPwFromName(file.name);
     try{pdf=await pdfjsLib.getDocument(pw?{data,password:pw}:{data}).promise;}
     catch(e){throw new Error(file.name+": password wrong / PDF open avvaledu. Correct password enter cheyyi. Points deduct avvaledu.");}
     const c=await renderPage(pdf,1,SCALE);
