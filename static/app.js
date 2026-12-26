@@ -2,15 +2,16 @@ const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],[
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
-["IMG_COMPRESS","Image Compress"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
+["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
 const MODE_HINTS={IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
-PASSPORT:"1 photo = 8 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
+PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
 AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
+PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
-const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS"]);
+const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
 const queues={};MODES.forEach(([m])=>queues[m]=[]);
 let me=null,pendingMode="DL",pendingReplace=true,busy=false;
 const $=id=>document.getElementById(id);
@@ -23,13 +24,13 @@ const CATEGORIES=[
 {key:"abha",icon:"🏥",name:"ABHA",desc:"ABHA Card",price:"1 Point",modes:["ABHA"]},
 {key:"voter",icon:"🗳️",name:"Voter",desc:"Voter ID Card",price:"1 Point",modes:["VOTER"]},
 {key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
-{key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT"]},
-{key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS"]},
+{key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
+{key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
 const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
-PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",QR:"🔳",AGE:"🎂"};
+PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
 function convertLabel(m){const l=MODE_LABELS[m];return l.startsWith("Convert ")?l:"Convert "+l.replace(/^Generate /,"");}
 function svcCard(m){
@@ -38,6 +39,7 @@ function svcCard(m){
  `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
  `<button class="convert" onclick="convertOne('${m}')">${convertLabel(m)}</button>`+
+ `<div class="output-preview" id="preview-${m}" style="display:none;margin-top:10px"></div>`+
  (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
  `<div class="file-list" id="list-${m}"></div></div>`;
 }
@@ -169,12 +171,12 @@ function aadhaarPwClean(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]
 function aadhaarPwFromName(name){return aadhaarPwClean(String(name||"").replace(/\.[^.]+$/,"").slice(0,8));}
 function aadhaarPwInput(el){const pos=el.selectionStart==null?el.value.length:el.selectionStart;const before=aadhaarPwClean(el.value.slice(0,pos)).length;el.value=aadhaarPwClean(el.value);try{el.setSelectionRange(before,before);}catch(e){}}
 function pick(mode,replace){pendingMode=mode;pendingReplace=replace;fileInput.value="";
-  fileInput.accept=IMAGE_MODES.has(mode)?"image/*":".pdf,application/pdf";fileInput.click();}
+  fileInput.accept=mode==="OCR_EDITOR"?"image/*,.pdf,application/pdf":IMAGE_MODES.has(mode)?"image/*":".pdf,application/pdf";fileInput.click();}
 fileInput.addEventListener("change",()=>{
   const wantImage=IMAGE_MODES.has(pendingMode);
-  const files=[...fileInput.files].filter(x=>wantImage
-    ?(x.type.startsWith("image/")||/\.(jpe?g|png|webp|bmp|gif)$/i.test(x.name))
-    :(/\.pdf$/i.test(x.name)||x.type==="application/pdf"));
+  const isImg=x=>x.type.startsWith("image/")||/\.(jpe?g|png|webp|bmp|gif)$/i.test(x.name);
+  const isPdf=x=>/\.pdf$/i.test(x.name)||x.type==="application/pdf";
+  const files=[...fileInput.files].filter(x=>pendingMode==="OCR_EDITOR"?(isImg(x)||isPdf(x)):wantImage?isImg(x):isPdf(x));
   if(pendingReplace)queues[pendingMode]=files;else queues[pendingMode].push(...files);
   if(pendingMode==="AADHAAR"&&files.length){ // auto password = file name first 8 letters, still editable
     aadhaarPwAuto=aadhaarPwFromName(files[0].name);
@@ -185,8 +187,34 @@ fileInput.addEventListener("change",()=>{
 });
 function renderLists(){for(const [m] of MODES)$("list-"+m).innerHTML=queues[m].map(x=>esc(x.name)).join("<br>");}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const NO_CHARGE_MSG=document.getElementById("pts")?" Points deduct avvaledu.":"";
+let previewMode=null;const previewUrls={};
+function showOutputPreview(blob,name){
+  try{
+    if(!previewMode||!blob||!/^image\//.test(blob.type||""))return;
+    const box=$("preview-"+previewMode);if(!box)return;
+    if(previewUrls[previewMode])URL.revokeObjectURL(previewUrls[previewMode]);
+    const url=URL.createObjectURL(blob);previewUrls[previewMode]=url;
+    box.style.display="block";
+    box.innerHTML='<div style="font-weight:bold;margin-bottom:6px">Output Preview</div>'+
+      '<img src="'+url+'" alt="Output preview" style="max-width:100%;max-height:420px;border-radius:10px;background:#fff">'+
+      (name?'<div class="small">'+esc(name)+'</div>':"");
+  }catch(e){/* preview is display-only; never break a conversion */}
+}
+function friendlyError(e){
+  const msg=String((e&&e.message)||e||"Error");
+  const name=String((e&&e.name)||"");
+  if(/password/i.test(name)||/password/i.test(msg)&&/incorrect|wrong|no password|needed|required/i.test(msg))
+    return "Password wrong buddie. Correct PDF password enter chesi malli try cheyyi."+NO_CHARGE_MSG;
+  if(/InvalidPDF|MissingPDF|FormatError/i.test(name)||/invalid pdf|missing pdf|corrupt|not a pdf|pdf.*open avvaledu/i.test(msg))
+    return "File corrupt / PDF open avvaledu buddie. Original PDF malli download chesi try cheyyi."+NO_CHARGE_MSG;
+  if(/encrypted|encryption/i.test(msg))
+    return "Ee PDF password-protected undi buddie. Password telisthe Aadhaar/PDF password option tho try cheyyi, lekapothe original PDF ivvandi."+NO_CHARGE_MSG;
+  return msg;
+}
 async function downloadCanvas(canvas,name){
   const blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",0.98));
+  showOutputPreview(blob,name);
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
   await sleep(400);URL.revokeObjectURL(url);
@@ -228,6 +256,7 @@ async function chargeOne(mode){
 }
 // ---- new converters: Image to Text, Image to PDF, PDF to Document ----
 async function downloadBlob(blob,name){
+  showOutputPreview(blob,name);
   const url=URL.createObjectURL(blob);const a=document.createElement("a");
   a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
   await sleep(400);URL.revokeObjectURL(url);
@@ -405,6 +434,7 @@ async function convertPdfToDocument(){
   return true;
 }
 async function convertMode(mode){
+  previewMode=mode;
   if(mode==="IMG_TEXT")return convertImageToText();
   if(mode==="IMG_PDF")return convertImageToPdf();
   if(mode==="PDF_DOC")return convertPdfToDocument();
@@ -414,6 +444,9 @@ async function convertMode(mode){
   if(mode==="PDF_COMPRESS")return convertPdfCompress();
   if(mode==="PDF_MERGE")return convertPdfMerge();
   if(mode==="PDF_SPLIT")return convertPdfSplit();
+  if(mode==="PDF_PAGES")return convertPdfPages();
+  if(mode==="IMG_FORMAT")return convertImgFormat();
+  if(mode==="OCR_EDITOR")return convertOcrEditor();
   if(mode==="PAN")return convertPan();
   if(mode==="AADHAAR")return convertAadhaar();
   if(mode==="QR")return convertQr();
@@ -452,7 +485,7 @@ async function convertMode(mode){
 async function convertOne(mode){
   if(busy)return;busy=true;
   try{const ok=await convertMode(mode);if(ok)statusEl.textContent="Done! "+mode;}
-  catch(e){console.error(e);statusEl.textContent=e.message;if(e.status===402)alert(e.message);}
+  catch(e){console.error(e);statusEl.textContent=friendlyError(e);if(e.status===402)alert(e.message);}
   busy=false;
 }
 async function convertAll(){
@@ -460,7 +493,7 @@ async function convertAll(){
   if(!MODES.some(([m])=>queues[m].length)){statusEl.textContent="Choose File first";alert("Choose File first");return;}
   busy=true;
   try{for(const [m] of MODES){if(queues[m].length)await convertMode(m);}statusEl.textContent="Done! All conversions";}
-  catch(e){console.error(e);statusEl.textContent=e.message;if(e.status===402)alert(e.message);}
+  catch(e){console.error(e);statusEl.textContent=friendlyError(e);if(e.status===402)alert(e.message);}
   busy=false;
 }
 
@@ -469,10 +502,15 @@ async function convertAll(){
 function extraControls(m){
   const inp='style="width:90%;padding:9px;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
   const num='style="width:70px;padding:8px;margin:3px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
-  if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet - 8 copies</option><option value="a4">A4 sheet - 8 copies</option><option value="single">Single passport photo</option></select>`+
+  if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet</option><option value="a4">A4 sheet</option><option value="single">Single passport photo</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Copies</label><select id="opt-passport-copies" ${inp}><option value="6">6 copies</option><option value="8" selected>8 copies</option><option value="12">12 copies</option><option value="16">16 copies</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Brightness</label><select id="opt-passport-enhance" ${inp}><option value="original" selected>Original brightness</option><option value="auto">Auto brightness / contrast</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Name + Date Strip</label><select id="opt-passport-strip" ${inp}><option value="no" selected>No strip</option><option value="yes">Name + Date strip add cheyyi</option></select>`+
+    `<input id="opt-passport-name" placeholder="Name (strip kosam)" ${inp}><input id="opt-passport-date" type="date" ${inp}>`+
     `<div style="font-size:12px;margin:2px">Background change works best with plain / single-colour background photo.</div>`;
-  if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
+  if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="ssc_photo">SSC Photo 413x531, 50KB</option><option value="ssc_sign">SSC Signature 472x236, 20KB</option><option value="upsc_photo">UPSC Photo 350x350, 300KB</option><option value="bank_photo">Bank/IBPS Photo 200x230, 50KB</option><option value="bank_sign">Bank/IBPS Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
+    `<label style="font-size:14px;font-weight:bold">Signature Background</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option></select>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
@@ -480,6 +518,15 @@ function extraControls(m){
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
+  if(m==="PDF_PAGES")return `<select id="opt-pdfpages-action" ${inp}><option value="rotate90">Rotate 90°</option><option value="rotate180">Rotate 180°</option><option value="rotate270">Rotate 270°</option><option value="delete">Delete pages</option></select>`+
+    `<input id="opt-pdfpages-pages" placeholder="Pages e.g. 1,3-5 (rotate ki blank = all pages)" ${inp}>`+
+    `<div style="font-size:12px;margin:2px">Delete ki page numbers ivvandi. First time internet kavali.</div>`;
+  if(m==="OCR_EDITOR")return `<div style="font-size:12px;margin:2px">PDF or image upload cheyyi. OCR text kindha edit cheyachu. First time internet kavali.</div>`+
+    `<textarea id="opt-ocreditor-text" rows="10" placeholder="OCR text ikkada vastundi. Edit chesi download cheyyi." style="width:92%;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"></textarea>`+
+    `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt')">Download TXT</button>`+
+    `<button type="button" class="choose" onclick="downloadOcrEditor('doc')">Download DOC</button>`+
+    `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
+  if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
@@ -546,11 +593,83 @@ function passportReplaceBg(canvas,hex){
   }
   x.putImageData(img,0,0);return canvas;
 }
+// __IMPROVEMENT_HELPERS_START__
+// Pure helpers (unit-testable): page list, passport sheet layout, pixel enhance/whiten.
+function parsePageList(text,total,allowBlankAll){
+  const t=String(text||"").trim();
+  if(!t){if(allowBlankAll)return Array.from({length:total},(_,i)=>i+1);
+    throw new Error("Page numbers enter cheyyi buddie, e.g. 1,3-5."+NO_CHARGE_MSG);}
+  const out=new Set();
+  for(const part of t.split(",")){
+    const p=part.trim();if(!p)continue;
+    const m=p.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if(!m)throw new Error("Page number tappu undi buddie: "+p+". Example: 1,3-5."+NO_CHARGE_MSG);
+    let a=parseInt(m[1],10),b=m[2]?parseInt(m[2],10):a;
+    if(a>b)[a,b]=[b,a];
+    if(a<1||b>total)throw new Error("Page number range tappu buddie. Ee PDF lo "+total+" pages unnai."+NO_CHARGE_MSG);
+    for(let i=a;i<=b;i++)out.add(i);
+  }
+  if(!out.size)throw new Error("Page numbers enter cheyyi buddie, e.g. 1,3-5."+NO_CHARGE_MSG);
+  return [...out].sort((x,y)=>x-y);
+}
+function passportLayout(sheet,copies){
+  const W=sheet==="a4"?2480:1800,H=sheet==="a4"?3508:1200;
+  const cols=copies<=6?3:4,rows=Math.ceil(copies/cols);
+  const gap=sheet==="a4"?70:36;
+  const cellW=(W-gap*(cols+1))/cols,cellH=(H-gap*(rows+1))/rows;
+  const scale=Math.min(1,cellW/413,cellH/531); // never enlarge beyond passport size
+  return{W,H,cols,rows,gap,photoW:Math.floor(413*scale),photoH:Math.floor(531*scale)};
+}
+function enhancePixels(d){
+  let sum=0,n=0;
+  for(let i=0;i<d.length;i+=16){sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];n++;}
+  const mean=n?sum/n:128;
+  const bright=Math.max(-25,Math.min(35,(150-mean)*0.55)); // gentle, never blow out
+  const contrast=1.08;
+  for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)
+    d[i+k]=Math.max(0,Math.min(255,Math.round((d[i+k]-128)*contrast+128+bright)));
+  return d;
+}
+function whitenPixels(d){
+  for(let i=0;i<d.length;i+=4){
+    const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    if(lum>=205){d[i]=d[i+1]=d[i+2]=255;}
+    else if(lum>150){const a=(205-lum)/55; // soft edge, no halo
+      d[i]=Math.round(255*(1-a)+d[i]*a*0.75);d[i+1]=Math.round(255*(1-a)+d[i+1]*a*0.75);d[i+2]=Math.round(255*(1-a)+d[i+2]*a*0.75);}
+    else{d[i]=Math.round(d[i]*0.72);d[i+1]=Math.round(d[i+1]*0.72);d[i+2]=Math.round(d[i+2]*0.72);}
+  }
+  return d;
+}
+// __IMPROVEMENT_HELPERS_END__
+function applyPixelFn(canvas,fn){
+  const x=canvas.getContext("2d"),img=x.getImageData(0,0,canvas.width,canvas.height);
+  fn(img.data);x.putImageData(img,0,0);return canvas;
+}
+function passportNameDateStrip(canvas,name,dateText){
+  if(!name&&!dateText)return canvas;
+  const x=canvas.getContext("2d"),W=canvas.width,H=canvas.height,stripH=dateText&&name?74:52;
+  x.fillStyle="#ffffff";x.fillRect(0,H-stripH,W,stripH);
+  x.fillStyle="#000000";x.textAlign="center";x.textBaseline="middle";
+  let y=H-stripH/2;
+  if(name&&dateText)y=H-stripH+24;else if(name)y=H-stripH/2;
+  if(name){let size=30;x.font="bold "+size+"px Arial";
+    while(x.measureText(name).width>W-16&&size>14){size-=2;x.font="bold "+size+"px Arial";}
+    x.fillText(name,W/2,y);}
+  if(dateText){x.font="bold 24px Arial";x.fillText(dateText,W/2,name?H-22:H-stripH/2);}
+  return canvas;
+}
 async function convertPassport(){
   const files=[...queues.PASSPORT];
   if(!files.length){statusEl.textContent="Choose File first for Passport Photo";return false;}
   const sheet=$("opt-passport-sheet").value;
   const bgEl=$("opt-passport-bg");const passportBg=bgEl?bgEl.value:"original";
+  const copiesEl=$("opt-passport-copies");const copies=copiesEl?parseInt(copiesEl.value,10)||8:8;
+  const enhanceEl=$("opt-passport-enhance");const autoEnhance=enhanceEl&&enhanceEl.value==="auto";
+  const stripEl=$("opt-passport-strip");const wantStrip=stripEl&&stripEl.value==="yes";
+  const stripName=wantStrip?($("opt-passport-name").value||"").trim().toUpperCase():"";
+  const stripDateRaw=wantStrip?($("opt-passport-date").value||""):"";
+  const stripDate=stripDateRaw?stripDateRaw.split("-").reverse().join("/"):"";
+  if(wantStrip&&!stripName&&!stripDate)throw new Error("Name / Date strip kosam name or date enter cheyyi buddie."+NO_CHARGE_MSG);
   for(const file of files){
     statusEl.textContent="Making passport photo: "+file.name+" ...";
     const loaded=await loadImageFile(file);
@@ -560,6 +679,8 @@ async function convertPassport(){
       const ox=one.getContext("2d");ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
       ox.drawImage(crop,0,0,413,531);
       if(passportBg&&passportBg!=="original")passportReplaceBg(one,passportBg);
+      if(autoEnhance)applyPixelFn(one,enhancePixels);
+      if(wantStrip)passportNameDateStrip(one,stripName,stripDate);
       await chargeOne("PASSPORT");
       const base=baseName(file.name);
       if(sheet==="single"){await downloadCanvas(one,base+"_passport.jpg");}
@@ -567,14 +688,23 @@ async function convertPassport(){
         const sh=document.createElement("canvas");
         if(sheet==="a4"){sh.width=2480;sh.height=3508;}else{sh.width=1800;sh.height=1200;}
         const x=sh.getContext("2d");x.fillStyle="white";x.fillRect(0,0,sh.width,sh.height);
-        const cols=4,rows=2,gapX=(sh.width-cols*413)/(cols+1),gapY=sheet==="a4"?70:(sh.height-rows*531)/3;
-        for(let r=0;r<rows;r++)for(let cI=0;cI<cols;cI++)
-          x.drawImage(one,gapX+cI*(413+gapX),gapY+r*(531+gapY));
-        await downloadCanvas(sh,base+"_passport_8copies.jpg");
+        x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+        if(copies===8){ // approved 8-copy layout, unchanged
+          const cols=4,rows=2,gapX=(sh.width-cols*413)/(cols+1),gapY=sheet==="a4"?70:(sh.height-rows*531)/3;
+          for(let r=0;r<rows;r++)for(let cI=0;cI<cols;cI++)
+            x.drawImage(one,gapX+cI*(413+gapX),gapY+r*(531+gapY));
+        }else{
+          const L=passportLayout(sheet,copies);
+          const gridW=L.cols*L.photoW+(L.cols-1)*L.gap,gridH=L.rows*L.photoH+(L.rows-1)*L.gap;
+          const startX=(sh.width-gridW)/2,startY=(sh.height-gridH)/2;let placed=0;
+          for(let r=0;r<L.rows&&placed<copies;r++)for(let cI=0;cI<L.cols&&placed<copies;cI++,placed++)
+            x.drawImage(one,startX+cI*(L.photoW+L.gap),startY+r*(L.photoH+L.gap),L.photoW,L.photoH);
+        }
+        await downloadCanvas(sh,base+"_passport_"+copies+"copies.jpg");
         const blob=await canvasJpegBlob(sh,0.95);
         const pdf=buildImagesPdf([{jpeg:new Uint8Array(await blob.arrayBuffer()),width:sh.width,height:sh.height,
           pageW:sheet==="a4"?595.28:432,pageH:sheet==="a4"?841.89:288,margin:0}]);
-        await downloadBlob(new Blob([pdf],{type:"application/pdf"}),base+"_passport_8copies.pdf");
+        await downloadBlob(new Blob([pdf],{type:"application/pdf"}),base+"_passport_"+copies+"copies.pdf");
       }
     }finally{URL.revokeObjectURL(loaded.url);}
     queues.PASSPORT=queues.PASSPORT.filter(x=>x!==file);renderLists();
@@ -584,7 +714,7 @@ async function convertPassport(){
 async function convertResize(){
   const files=[...queues.RESIZE];
   if(!files.length){statusEl.textContent="Choose File first for Photo / Signature Resize";return false;}
-  const presets={passport:[413,531,50],photo:[200,230,50],signature:[140,60,20]};
+  const presets={passport:[413,531,50],photo:[200,230,50],signature:[140,60,20],ssc_photo:[413,531,50],ssc_sign:[472,236,20],upsc_photo:[350,350,300],bank_photo:[200,230,50],bank_sign:[140,60,20]};
   const p=$("opt-resize-preset").value;
   let W,H,KB;
   if(p==="custom"){W=parseInt($("opt-resize-w").value,10);H=parseInt($("opt-resize-h").value,10);KB=parseInt($("opt-resize-kb").value,10)||50;
@@ -598,6 +728,8 @@ async function convertResize(){
       const c=document.createElement("canvas");c.width=W;c.height=H;
       const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
       x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(crop,0,0,W,H);
+      const whitenEl=$("opt-resize-whiten");
+      if(whitenEl&&whitenEl.value==="yes")applyPixelFn(c,whitenPixels);
       const{blob}=await jpegUnderKB(c,KB);
       await chargeOne("RESIZE");
       await downloadBlob(blob,baseName(file.name)+"_"+W+"x"+H+".jpg");
@@ -711,6 +843,141 @@ async function convertPdfSplit(){
     queues.PDF_SPLIT=queues.PDF_SPLIT.filter(x=>x!==file);renderLists();
   }
   return true;
+}
+async function convertPdfPages(){
+  const files=[...queues.PDF_PAGES];
+  if(!files.length){statusEl.textContent="Choose File first for PDF Rotate / Delete Pages";return false;}
+  const action=$("opt-pdfpages-action").value;
+  const pagesText=$("opt-pdfpages-pages").value;
+  const lib=await loadPdfLib(); // before charging: CDN fail = no charge
+  for(const file of files){
+    statusEl.textContent="PDF pages update chestunna: "+file.name+" ...";
+    let src;
+    try{src=await lib.PDFDocument.load(await file.arrayBuffer());}
+    catch(e){throw new Error(file.name+": "+friendlyError(e));}
+    const total=src.getPageCount();
+    const pages=parsePageList(pagesText,total,action!=="delete");
+    if(action==="delete"&&pages.length>=total)
+      throw new Error("Anni pages delete cheyyalemu buddie. Kammanisam 1 page undali."+NO_CHARGE_MSG);
+    if(action==="delete"){
+      [...pages].sort((a,b)=>b-a).forEach(p=>src.removePage(p-1));
+    }else{
+      const angle=action==="rotate180"?180:action==="rotate270"?270:90;
+      pages.forEach(p=>{const pg=src.getPage(p-1);
+        pg.setRotation(lib.degrees(((pg.getRotation().angle||0)+angle)%360));});
+    }
+    const bytes=await src.save(); // output ready before charging
+    await chargeOne("PDF_PAGES"); // 1 point / PDF
+    await downloadBlob(new Blob([bytes],{type:"application/pdf"}),
+      baseName(file.name)+(action==="delete"?"_pages-deleted.pdf":"_rotated.pdf"));
+    queues.PDF_PAGES=queues.PDF_PAGES.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+async function convertImgFormat(){
+  const files=[...queues.IMG_FORMAT];
+  if(!files.length){statusEl.textContent="Choose File first for JPG / PNG / WebP Converter";return false;}
+  const type=$("opt-imgformat-type").value;
+  const mime=type==="png"?"image/png":type==="webp"?"image/webp":"image/jpeg";
+  for(const file of files){
+    statusEl.textContent="Format marchutunna: "+file.name+" ...";
+    const loaded=await loadImageFile(file); // validate before charging
+    try{
+      const scale=Math.min(1,4000/Math.max(loaded.width,loaded.height));
+      const c=document.createElement("canvas");
+      c.width=Math.max(1,Math.round(loaded.width*scale));c.height=Math.max(1,Math.round(loaded.height*scale));
+      const x=c.getContext("2d");
+      if(type==="jpg"){x.fillStyle="white";x.fillRect(0,0,c.width,c.height);}
+      x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+      x.drawImage(loaded.img,0,0,c.width,c.height);
+      const blob=await new Promise(r=>c.toBlob(r,mime,0.95));
+      if(!blob||blob.type!==mime)
+        throw new Error(file.name+": ee browser lo "+type.toUpperCase()+" support ledu buddie. JPG/PNG try cheyyi."+NO_CHARGE_MSG);
+      await chargeOne("IMG_FORMAT"); // 1 point / image, after output ready
+      await downloadBlob(blob,baseName(file.name)+"."+type);
+      statusEl.textContent=file.name+": "+type.toUpperCase()+" ready, "+fmtKB(blob.size);
+    }finally{URL.revokeObjectURL(loaded.url);}
+    queues.IMG_FORMAT=queues.IMG_FORMAT.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+async function ocrCanvasText(Tesseract,canvas,label){
+  const result=await Tesseract.recognize(canvas,"eng+tel",{logger:m=>{
+    if(m.status==="recognizing text")
+      statusEl.textContent="OCR reading: "+label+" "+Math.round((m.progress||0)*100)+"%";
+  }});
+  return ((result.data&&result.data.text)||"").trim();
+}
+async function convertOcrEditor(){
+  const files=[...queues.OCR_EDITOR];
+  if(!files.length){statusEl.textContent="Choose File first for PDF OCR Editor (PDF or image)";return false;}
+  statusEl.textContent="OCR library loading... (first time internet kavali)";
+  const Tesseract=await loadTesseract(); // before charging: CDN fail = no charge
+  for(const file of files){
+    const isPdf=/\.pdf$/i.test(file.name)||file.type==="application/pdf";
+    let text="";
+    if(isPdf){
+      const data=await file.arrayBuffer();
+      let pdf;
+      try{pdf=await pdfjsLib.getDocument({data}).promise;}
+      catch(e){throw new Error(file.name+": "+friendlyError(e));}
+      const pageTexts=[];
+      for(let i=1;i<=pdf.numPages;i++){
+        const canvas=await renderPage(pdf,i,2.6);
+        pageTexts.push("--- Page "+i+" ---\n"+await ocrCanvasText(Tesseract,canvas,file.name+" page "+i+"/"+pdf.numPages));
+      }
+      if(pdf.destroy)await pdf.destroy();
+      text=pageTexts.join("\n\n").trim();
+    }else{
+      const loaded=await loadImageFile(file); // validate before charging
+      try{text=await ocrCanvasText(Tesseract,imageToCanvas(loaded,3500),file.name);}
+      finally{URL.revokeObjectURL(loaded.url);}
+    }
+    if(!text.replace(/--- Page \d+ ---/g,"").trim())
+      throw new Error(file.name+": text kanipinchaledu. Clear, straight photo/PDF try cheyyi."+NO_CHARGE_MSG);
+    await chargeOne("OCR_EDITOR"); // 1 point / file, only after OCR succeeded
+    const box=$("opt-ocreditor-text");
+    box.value=(box.value.trim()?box.value.trim()+"\n\n":"")+"--- "+file.name+" ---\n"+text;
+    box.focus();
+    statusEl.textContent=file.name+": OCR ready. Text edit chesi TXT/DOC/PDF download cheyyi.";
+    queues.OCR_EDITOR=queues.OCR_EDITOR.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+async function downloadOcrEditor(kind){
+  const box=$("opt-ocreditor-text");const text=box?box.value.trim():"";
+  if(!text){statusEl.textContent="Mundu OCR convert cheyyi buddie, text raledu.";return;}
+  previewMode="OCR_EDITOR";
+  if(kind==="txt"){await downloadBlob(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}),"ocr-edited.txt");return;}
+  if(kind==="doc"){
+    const html="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>OCR Edited Text</title><style>body{font-family:Calibri,Arial;font-size:12pt;line-height:1.5}</style></head><body><p>"+
+      esc(text).replace(/\n/g,"<br>")+"</p></body></html>";
+    await downloadBlob(new Blob(["\ufeff"+html],{type:"application/msword"}),"ocr-edited.doc");return;
+  }
+  // PDF: render edited text on A4 canvas pages (Telugu script preserved as image text)
+  const pages=[];const W=1240,H=1754,margin=90,lineH=48,maxW=W-margin*2;
+  const measure=document.createElement("canvas").getContext("2d");
+  measure.font="34px Arial";
+  const lines=[];
+  for(const para of text.split("\n")){
+    if(!para.trim()){lines.push("");continue;}
+    let line="";
+    for(const word of para.split(/\s+/)){
+      const trial=line?line+" "+word:word;
+      if(measure.measureText(trial).width>maxW&&line){lines.push(line);line=word;}else line=trial;
+    }
+    if(line)lines.push(line);
+  }
+  const perPage=Math.floor((H-margin*2)/lineH);
+  for(let start=0;start<lines.length;start+=perPage){
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
+    x.fillStyle="#111";x.font="34px Arial";x.textBaseline="top";
+    lines.slice(start,start+perPage).forEach((ln,i)=>x.fillText(ln,margin,margin+i*lineH));
+    const blob=await canvasJpegBlob(c,0.95);
+    pages.push({jpeg:new Uint8Array(await blob.arrayBuffer()),width:W,height:H,pageW:595.28,pageH:841.89,margin:0});
+  }
+  await downloadBlob(new Blob([buildImagesPdf(pages)],{type:"application/pdf"}),"ocr-edited.pdf");
 }
 async function convertPan(){
   const files=[...queues.PAN];
