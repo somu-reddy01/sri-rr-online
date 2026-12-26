@@ -165,7 +165,9 @@ async function resetPw(id){
 }
 // ---- converter (same crops as the offline app) ----
 let aadhaarPwAuto=""; // last auto-filled Aadhaar password (user can edit the field)
-function aadhaarPwFromName(name){return String(name||"").replace(/\.[^.]+$/,"").slice(0,8);}
+function aadhaarPwClean(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");} // Aadhaar password: CAPITAL letters + numbers only
+function aadhaarPwFromName(name){return aadhaarPwClean(String(name||"").replace(/\.[^.]+$/,"").slice(0,8));}
+function aadhaarPwInput(el){const pos=el.selectionStart==null?el.value.length:el.selectionStart;const before=aadhaarPwClean(el.value.slice(0,pos)).length;el.value=aadhaarPwClean(el.value);try{el.setSelectionRange(before,before);}catch(e){}}
 function pick(mode,replace){pendingMode=mode;pendingReplace=replace;fileInput.value="";
   fileInput.accept=IMAGE_MODES.has(mode)?"image/*":".pdf,application/pdf";fileInput.click();}
 fileInput.addEventListener("change",()=>{
@@ -472,7 +474,7 @@ function extraControls(m){
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
-  if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (e.g. ABCD1990)" style="width:100%"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><br>`+
+  if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (CAPS + numbers, e.g. ABCD1990)" autocapitalize="characters" autocomplete="off" oninput="aadhaarPwInput(this)" style="width:100%;text-transform:uppercase"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><br>`+
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
@@ -1272,7 +1274,7 @@ function aadhaarTemplateBack(back,d,W,H){
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
-  const pwTyped=$("opt-aadhaar-pw").value.trim();
+  const pwTyped=aadhaarPwClean($("opt-aadhaar-pw").value);$("opt-aadhaar-pw").value=pwTyped;
   const pwEdited=pwTyped!==aadhaarPwAuto; // user edited/cleared field: use typed value as-is
   const showPhone=$("opt-aadhaar-showphone").value==="yes";
   const newDesign=$("opt-aadhaar-design").value==="new";
