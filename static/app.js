@@ -1844,6 +1844,18 @@ async function convertAadhaar(){
   }
   return true;
 }
+function seniorCard(src){
+  const out=document.createElement("canvas");out.width=1600;out.height=1015;
+  const ctx=out.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,1600,1015);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.filter="contrast(1.03) saturate(1.03)";
+  ctx.drawImage(src,0,0,1600,1015);ctx.filter="none";
+  // gentle unsharp mask so letters stay crisp, not pixelated
+  const img=ctx.getImageData(0,0,1600,1015),d=img.data,copy=new Uint8ClampedArray(d),W=1600;
+  for(let y=1;y<1014;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;
+    for(let k=0;k<3;k++){const v=copy[i+k]*1.6-0.15*(copy[i-4+k]+copy[i+4+k]+copy[i-W*4+k]+copy[i+W*4+k]);d[i+k]=v<0?0:v>255?255:v;}}
+  ctx.putImageData(img,0,0);return out;
+}
 async function convertSenior(){
   const files=[...queues.SENIOR];
   if(!files.length){statusEl.textContent="Choose File first for Senior Citizen Card";return false;}
@@ -1851,11 +1863,15 @@ async function convertSenior(){
     statusEl.textContent="Converting Senior Citizen Card: "+file.name+" ...";
     const data=await file.arrayBuffer();
     const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
-    const c=await renderPage(pdf,1,6); // high clarity render
-    // AP Senior Citizen Card PDF: front top, back below on A4 (measured from sample)
-    const frontCard=toCard(cropCanvas(c,c.width*0.294,c.height*0.137,c.width*0.706,c.height*0.323));
-    const backCard=toCard(cropCanvas(c,c.width*0.294,c.height*0.378,c.width*0.706,c.height*0.564));
-    const W=1006,H=638,gapSide=40;
+    // render at higher scale than the shared cap for letter clarity
+    const page=await pdf.getPage(1),vp=page.getViewport({scale:8});
+    const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    const cctx=c.getContext("2d");cctx.fillStyle="white";cctx.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:cctx,viewport:vp}).promise;
+    // AP Senior Citizen Card PDF: front top, back below on A4; crop widened so no letters cut
+    const frontCard=seniorCard(cropCanvas(c,c.width*0.286,c.height*0.131,c.width*0.714,c.height*0.329));
+    const backCard=seniorCard(cropCanvas(c,c.width*0.286,c.height*0.372,c.width*0.714,c.height*0.570));
+    const W=1600,H=1015,gapSide=64;
     const merged=document.createElement("canvas");
     merged.width=W*2+gapSide;merged.height=H;
     const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
