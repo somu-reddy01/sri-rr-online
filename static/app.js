@@ -734,9 +734,12 @@ function aadhaarBg(W,H){
   }
   return c;
 }
-function aadhaarRecolorBrush(el){
-  // Solid orange/green brush; fill each row's interior so source header
-  // text inside the brush is erased, everything else -> white (multiply-invisible).
+function aadhaarRecolorBrush(el,smooth){
+  // Solid saturated orange/green brush; fill each row's interior so source
+  // header text inside the brush is erased, else white (multiply-invisible).
+  // smooth (back card): row edges median-smoothed and orange->green boundary
+  // made monotonic, so tapered brush ends stay but the colour split between
+  // the Telugu (orange) and English (green) lines is clean, not jagged.
   const x=el.getContext("2d"),w=el.width,h=el.height;
   const im=x.getImageData(0,0,w,h),d=im.data,cls=new Int8Array(w*h);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -744,18 +747,89 @@ function aadhaarRecolorBrush(el){
     if(r>200&&g>90&&g<215&&b<200&&r>g+30)cls[j*w+i]=1;
     else if(g>140&&r<215&&g>r+20)cls[j*w+i]=2;
   }
+  const rows=[];
   for(let j=0;j<h;j++){
     let lo=-1,hi=-1,n1=0,n2=0;
     for(let i=0;i<w;i++){const c=cls[j*w+i];if(c){if(lo<0)lo=i;hi=i;c===1?n1++:n2++;}}
+    rows.push({lo,hi,green:n2>n1});
+  }
+  if(smooth){
+    const med=(arr,j)=>{const v=arr.slice(Math.max(0,j-2),j+3).filter(n=>n>=0)
+      .sort((a,b)=>a-b);return v.length?v[Math.floor(v.length/2)]:-1;};
+    const los=rows.map(r=>r.lo),his=rows.map(r=>r.hi);
+    let seenGreen=false;
+    rows.forEach((r,j)=>{
+      if(r.lo>=0){r.lo=med(los,j);r.hi=med(his,j);}
+      if(r.green)seenGreen=true;else if(seenGreen&&r.lo>=0)r.green=true;
+    });
+  }
+  for(let j=0;j<h;j++){
+    const{lo,hi,green}=rows[j];
     for(let i=0;i<w;i++){
       const k=(j*w+i)*4;
       if(lo>=0&&i>=lo&&i<=hi){
-        if(n1>=n2){d[k]=240;d[k+1]=125;d[k+2]=0;}
+        if(!green){d[k]=240;d[k+1]=125;d[k+2]=0;}
         else{d[k]=0;d[k+1]=176;d[k+2]=101;}
       }else{d[k]=255;d[k+1]=255;d[k+2]=255;}
     }
   }
   x.putImageData(im,0,0);return el;
+}
+function aadhaarEnhance(el,colour){
+  // Clear/fixed emblem, logo and Telugu address: darken dark pixels and
+  // whiten near-white (multiply-invisible); colour mode also boosts
+  // saturation so the Aadhaar logo red/yellow stays strong, not pale.
+  const x=el.getContext("2d"),w=el.width,h=el.height;
+  const im=x.getImageData(0,0,w,h),d=im.data;
+  for(let k=0;k<d.length;k+=4){
+    let r=d[k],g=d[k+1],b=d[k+2];
+    if(r>242&&g>242&&b>242){d[k]=d[k+1]=d[k+2]=255;continue;}
+    if(colour){
+      const avg=(r+g+b)/3;
+      r=avg+(r-avg)*1.4;g=avg+(g-avg)*1.4;b=avg+(b-avg)*1.4;
+    }
+    const gamma=colour?1.15:1.6;
+    d[k]=Math.max(0,Math.min(255,255*Math.pow(Math.max(0,r)/255,gamma)));
+    d[k+1]=Math.max(0,Math.min(255,255*Math.pow(Math.max(0,g)/255,gamma)));
+    d[k+2]=Math.max(0,Math.min(255,255*Math.pow(Math.max(0,b)/255,gamma)));
+  }
+  x.putImageData(im,0,0);return el;
+}
+function aadhaarTeluguAddrCrop(back){
+  // Telugu address block height varies with address length (3-5 lines):
+  // a fixed crop cuts the last line on long addresses. Scan the left
+  // column for dark-text row bands below the header; the Telugu block is
+  // the first block, ending at the larger blank gap before "Address:".
+  const F=(n)=>n/1199,G=(n)=>n/710;
+  const fallback=()=>relCrop(back,F(42),G(152),F(613),G(150));
+  try{
+    const sx=back.width/1199,sy=back.height/710;
+    const x0=Math.round(42*sx),x1=Math.round(655*sx);
+    const y0=Math.round(145*sy),y1=Math.round(450*sy);
+    const im=back.getContext("2d").getImageData(x0,y0,x1-x0,y1-y0),d=im.data;
+    const rowDark=new Array(y1-y0).fill(0);
+    for(let j=0;j<y1-y0;j++){
+      let n=0;
+      for(let i=0;i<x1-x0;i++){const k=(j*(x1-x0)+i)*4;
+        if(d[k]+d[k+1]+d[k+2]<620)n++;}
+      rowDark[j]=n;
+    }
+    const minDark=Math.max(2,3*sx),mergeGap=16*sy;
+    let top=-1,bottom=-1,gap=0;
+    for(let j=0;j<rowDark.length;j++){
+      if(rowDark[j]>minDark){
+        if(top<0)top=j;
+        bottom=j;gap=0;
+      }else if(top>=0){
+        gap++;
+        if(gap>mergeGap)break; // blank gap before English "Address:"
+      }
+    }
+    if(top<0)return fallback();
+    const topRef=145+top/sy,botRef=145+bottom/sy,hRef=botRef-topRef;
+    if(hRef<50||hRef>240)return fallback();
+    return relCrop(back,F(42),G(Math.max(148,topRef-6)),F(613),G(hRef+14));
+  }catch(e){return fallback();}
 }
 function drawFitText(x,text,px,py,targetW,font,fill){
   x.save();x.font=font;x.fillStyle=fill||"#0a0a0a";x.textBaseline="top";
@@ -1030,19 +1104,32 @@ function aadhaarTemplateBack(back,d,W,H){
   const c=aadhaarBg(W,H),x=c.getContext("2d"),s=W/1600;
   const F=(n)=>n/1199, G=(n)=>n/710;
   x.fillStyle="#111";x.textBaseline="top";
-  const emb=relCrop(back,F(50),G(38),F(72),G(105));
-  pasteMultiply(x,emb,95*s,25*s,130*s,190*s);
-  pasteMultiply(x,emb,95*s,25*s,130*s,190*s);
-  pasteMultiply(x,aadhaarRecolorBrush(relCrop(back,F(215),G(38),F(640),G(92))),
-    300*s,42*s,960*s,140*s);
-  pasteMultiply(x,relCrop(back,F(880),G(35),F(172),G(112)),1270*s,20*s,300*s,215*s);
-  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",430*s,52*s,700*s,(46*s)+"px 'Noto Sans Telugu',Arial");
-  drawFitText(x,"Unique Identification Authority of India",400*s,122*s,760*s,(44*s)+"px Arial");
+  // Lion emblem + Aadhaar logo: tight crops (no border/dashed line),
+  // contrast/saturation enhanced, fixed positions, aspect preserved.
+  const emb=aadhaarEnhance(relCrop(back,F(52),G(38),F(70),G(100)));
+  pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
+  pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
+  pasteMultiply(x,aadhaarRecolorBrush(relCrop(back,F(215),G(38),F(640),G(92)),true),
+    315*s,45*s,920*s,135*s);
+  const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
+  pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
+  pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
+  // Bold black header text over saturated orange (Telugu) / green (English).
+  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",440*s,54*s,680*s,"bold "+(46*s)+"px 'Noto Sans Telugu',Arial","#000");
+  drawFitText(x,"Unique Identification Authority of India",415*s,122*s,730*s,"bold "+(44*s)+"px Arial","#000");
   if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
     x.fillText("Details as on: "+d.details,0,0);x.restore();x.textBaseline="top";}
-  // Telugu address as image element (text layer script is unreliable), English re-typeset
-  pasteMultiply(x,relCrop(back,F(50),G(158),F(566),G(138)),80*s,232*s,800*s,178*s);
+  // Telugu address as image element (text layer script is unreliable),
+  // English re-typeset. Dynamic crop = full Telugu lines even on long
+  // addresses; aspect preserved and fitted into the zone above "Address:"
+  // (shrinks instead of cutting or stretching when there are more lines).
+  const teAddr=aadhaarEnhance(aadhaarTeluguAddrCrop(back));
+  const teRatio=teAddr.width/teAddr.height;
+  let teW=815*s,teH=teW/teRatio;
+  if(teH>182*s){teH=182*s;teW=teH*teRatio;}
+  pasteMultiply(x,teAddr,80*s,228*s,teW,teH);
+  pasteMultiply(x,teAddr,80*s,228*s,teW,teH);
   x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,425*s);
   // Fit all address lines above the Aadhaar number (770*s): shrink if long.
   fitWrapText(x,d.address||"",85*s,478*s,760*s,272*s,40*s);
