@@ -1,4 +1,4 @@
-const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],
+const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
@@ -19,7 +19,7 @@ const fileInput=$("f"),statusEl=$("s");
 const CATEGORIES=[
 {key:"aadhaar",icon:"🆔",name:"Aadhaar",desc:"Aadhaar PVC Card",price:"1 Point",modes:["AADHAAR"]},
 {key:"dl",icon:"🪪",name:"DL",desc:"Driving Licence",price:"1 Point",modes:["DL"]},
-{key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — 3 types",price:"1 Point",modes:["RC","RC2","RC3"]},
+{key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — 4 types",price:"1 Point",modes:["RC","RC2","RC3","RC4"]},
 {key:"abha",icon:"🏥",name:"ABHA",desc:"ABHA Card",price:"1 Point",modes:["ABHA"]},
 {key:"voter",icon:"🗳️",name:"Voter",desc:"Voter ID Card",price:"1 Point",modes:["VOTER"]},
 {key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
@@ -27,7 +27,7 @@ const CATEGORIES=[
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
+const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
@@ -428,6 +428,7 @@ async function convertMode(mode){
       const c=await renderPage(pdf,1,4);let coords;
       if(mode==="RC2")coords=[[0,0,c.width*0.215,c.height*0.19],[c.width*0.498,0,c.width*0.715,c.height*0.19]];
       else if(mode==="RC3")coords=[[c.width*0.115,c.height*0.091,c.width*0.876,c.height*0.452],[c.width*0.115,c.height*0.482,c.width*0.876,c.height*0.843]];
+      else if(mode==="RC4")coords=[[c.width*0.065,c.height*0.079,c.width*0.477,c.height*0.263],[c.width*0.522,c.height*0.079,c.width*0.934,c.height*0.263]];
       else if(mode==="ABHA")coords=[[c.width*0.02,c.height*0.02,c.width*0.98,c.height*0.49],[c.width*0.02,c.height*0.51,c.width*0.98,c.height*0.98]];
       else coords=[[c.width*0.05,c.height*0.11,c.width*0.47,c.height*0.30],[c.width*0.545,c.height*0.11,c.width*0.965,c.height*0.30]];
       parts=coords.map(b=>cropCanvas(c,b[0],b[1],b[2],b[3]));
