@@ -508,7 +508,7 @@ function extraControls(m){
     `<label style="font-size:14px;font-weight:bold">Brightness</label><select id="opt-passport-enhance" ${inp}><option value="original" selected>Original brightness</option><option value="auto">Auto brightness / contrast</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Name + Date Strip</label><select id="opt-passport-strip" ${inp}><option value="no" selected>No strip</option><option value="yes">Name + Date strip add cheyyi</option></select>`+
     `<input id="opt-passport-name" placeholder="Name (strip kosam)" ${inp}><input id="opt-passport-date" type="date" ${inp}>`+
-    `<div style="font-size:12px;margin:2px">Background change works best with plain / single-colour background photo.</div>`;
+    `<div style="font-size:12px;margin:2px">AI background change: person ni detect chesi background marchutundi. First time internet kavali.</div>`;
   if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="ssc_photo">SSC Photo 413x531, 50KB</option><option value="ssc_sign">SSC Signature 472x236, 20KB</option><option value="upsc_photo">UPSC Photo 350x350, 300KB</option><option value="bank_photo">Bank/IBPS Photo 200x230, 50KB</option><option value="bank_sign">Bank/IBPS Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
     `<label style="font-size:14px;font-weight:bold">Signature Background</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option></select>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
@@ -555,6 +555,99 @@ function centerCropRatio(loaded,ratio){ // ratio = width/height
   return cropCanvas(src,(src.width-w)/2,(src.height-h)/2,(src.width+w)/2,(src.height+h)/2);
 }
 
+// Passport background change (AI): MediaPipe Selfie Segmentation person mask,
+// lazy-loaded from CDN on first background change (internet first use, like OCR).
+// Flood-fill passportReplaceBg below is ONLY a fallback if the CDN/model fails,
+// because flood-fill leaks into the person on bright outdoor photos.
+let selfieSegPromise=null,selfieSegInstance=null,selfieSegQueue=Promise.resolve();
+function loadSelfieSegmentation(){
+  if(window.SelfieSegmentation)return Promise.resolve(window.SelfieSegmentation);
+  if(!selfieSegPromise)selfieSegPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js";
+    s.onload=()=>window.SelfieSegmentation?resolve(window.SelfieSegmentation)
+      :reject(new Error("segmentation library missing"));
+    s.onerror=()=>{selfieSegPromise=null;reject(new Error("segmentation library load failed"));};
+    document.head.appendChild(s);
+  });
+  return selfieSegPromise;
+}
+// Pure composite (unit-testable): maskAlpha 0..255 per pixel (255 = person).
+// Smoothstep feather + slight person-side bias protects face/hair/clothing
+// edges; where mask is 0 the background is the EXACT chosen colour.
+function passportCompositeMask(d,w,h,maskAlpha,hex){
+  const tr=parseInt(hex.slice(1,3),16),tg=parseInt(hex.slice(3,5),16),tb=parseInt(hex.slice(5,7),16);
+  for(let s=0;s<w*h;s++){
+    let a=maskAlpha[s]/255;
+    a=Math.min(1,Math.max(0,(a-0.28)/0.44)); // feather band 0.28..0.72
+    a=a*a*(3-2*a); // smoothstep
+    const p=s*4,ia=1-a;
+    d[p]=Math.round(d[p]*a+tr*ia);
+    d[p+1]=Math.round(d[p+1]*a+tg*ia);
+    d[p+2]=Math.round(d[p+2]*a+tb*ia);
+    d[p+3]=255;
+  }
+  return d;
+}
+async function passportSegmentMask(canvas){
+  const SelfieSegmentation=await loadSelfieSegmentation();
+  if(!selfieSegInstance){
+    selfieSegInstance=new SelfieSegmentation({locateFile:file=>
+      "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/"+file});
+    selfieSegInstance.setOptions({modelSelection:0}); // general model, portrait-safe
+  }
+  const seg=selfieSegInstance;
+  // Serialize: one shared instance, one onResults callback at a time.
+  const run=()=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("segmentation timeout")),30000);
+    seg.onResults(results=>{
+      clearTimeout(timer);
+      try{
+        if(!results||!results.segmentationMask)throw new Error("no segmentation mask");
+        const w=canvas.width,h=canvas.height;
+        const mc=document.createElement("canvas");mc.width=w;mc.height=h;
+        const mx=mc.getContext("2d",{willReadFrequently:true});
+        mx.imageSmoothingEnabled=true;mx.imageSmoothingQuality="high";
+        try{mx.filter="blur(2px)";}catch(e){} // feather mask edges
+        mx.drawImage(results.segmentationMask,0,0,w,h);
+        try{mx.filter="none";}catch(e){}
+        const md=mx.getImageData(0,0,w,h).data;
+        const alpha=new Uint8Array(w*h);let person=0;
+        for(let s=0;s<w*h;s++){
+          // Mask is drawn as white-with-alpha (alpha channel) in some builds
+          // and white-on-black (luminance) in others; take the max so both work.
+          const p=s*4;
+          const lum=Math.max(md[p],md[p+1],md[p+2]);
+          alpha[s]=md[p+3]<250?md[p+3]:lum;
+          if(alpha[s]>128)person++;
+        }
+        const frac=person/(w*h);
+        if(frac<0.04||frac>0.97)throw new Error("segmentation mask implausible");
+        resolve(alpha);
+      }catch(e){reject(e);}
+    });
+    seg.send({image:canvas}).catch(e=>{clearTimeout(timer);reject(e);});
+  });
+  const result=selfieSegQueue.then(run,run);
+  selfieSegQueue=result.catch(()=>{});
+  return result;
+}
+async function passportReplaceBgAI(canvas,hex){
+  try{
+    statusEl.textContent="Background change: AI person detect chestunna... (first time internet kavali)";
+    const alpha=await passportSegmentMask(canvas);
+    const x=canvas.getContext("2d",{willReadFrequently:true});
+    const img=x.getImageData(0,0,canvas.width,canvas.height);
+    passportCompositeMask(img.data,canvas.width,canvas.height,alpha,hex);
+    x.putImageData(img,0,0);
+    return "ai";
+  }catch(e){
+    // CDN/model unavailable (offline first use, old browser): plain-background
+    // flood-fill fallback so the conversion still completes.
+    passportReplaceBg(canvas,hex);
+    return "fallback";
+  }
+}
 // Passport background replace: flood-fill from image edges (plain backgrounds).
 // Only edge-connected pixels close to the border colour are replaced, so the
 // person in the centre is preserved. Original option never calls this.
@@ -689,7 +782,7 @@ async function convertPassport(){
       const one=document.createElement("canvas");one.width=413;one.height=531;
       const ox=one.getContext("2d");ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
       ox.drawImage(crop,0,0,413,531);
-      if(passportBg&&passportBg!=="original")passportReplaceBg(one,passportBg);
+      if(passportBg&&passportBg!=="original")await passportReplaceBgAI(one,passportBg);
       if(autoEnhance)applyPixelFn(one,enhancePixels);
       if(wantStrip)passportNameDateStrip(one,stripName,stripDate);
       await chargeOne("PASSPORT");
