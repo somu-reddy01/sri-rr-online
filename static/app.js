@@ -1,4 +1,4 @@
-const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],
+const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
@@ -8,7 +8,7 @@ IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
-AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
+AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
 PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
@@ -24,11 +24,12 @@ const CATEGORIES=[
 {key:"abha",icon:"🏥",name:"ABHA",desc:"ABHA Card",price:"1 Point",modes:["ABHA"]},
 {key:"voter",icon:"🗳️",name:"Voter",desc:"Voter ID Card",price:"1 Point",modes:["VOTER"]},
 {key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
+{key:"senior",icon:"👴",name:"Senior Citizen",desc:"Senior Citizen Card",price:"1 Point",modes:["SENIOR"]},
 {key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",
+const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
@@ -449,6 +450,7 @@ async function convertMode(mode){
   if(mode==="OCR_EDITOR")return convertOcrEditor();
   if(mode==="PAN")return convertPan();
   if(mode==="AADHAAR")return convertAadhaar();
+  if(mode==="SENIOR")return convertSenior();
   if(mode==="QR")return convertQr();
   if(mode==="AGE")return calcAge();
   const files=[...queues[mode]];
@@ -1839,6 +1841,49 @@ async function convertAadhaar(){
     statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Side-by-Side/Front/Back/A4 Done!"+((showPhone&&!mobile)?" (PDF lo mobile number ledu, Mob line veyyaledu)":"");
     if(pdf.destroy)await pdf.destroy();
     queues.AADHAAR=queues.AADHAAR.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+async function convertSenior(){
+  const files=[...queues.SENIOR];
+  if(!files.length){statusEl.textContent="Choose File first for Senior Citizen Card";return false;}
+  for(const file of files){
+    statusEl.textContent="Converting Senior Citizen Card: "+file.name+" ...";
+    const data=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
+    const c=await renderPage(pdf,1,6); // high clarity render
+    // AP Senior Citizen Card PDF: front top, back below on A4 (measured from sample)
+    const frontCard=toCard(cropCanvas(c,c.width*0.294,c.height*0.137,c.width*0.706,c.height*0.323));
+    const backCard=toCard(cropCanvas(c,c.width*0.294,c.height*0.378,c.width*0.706,c.height*0.564));
+    const W=1006,H=638,gapSide=40;
+    const merged=document.createElement("canvas");
+    merged.width=W*2+gapSide;merged.height=H;
+    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
+    mx.imageSmoothingEnabled=true;mx.imageSmoothingQuality="high";
+    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
+    const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+    const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+    const cw=1011,ch=641,gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    ax.drawImage(frontCard,cx,cy,cw,ch);
+    ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
+    ax.strokeStyle="#999";ax.lineWidth=2;
+    ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
+    const mergedBlob=await canvasJpegBlob(merged,0.98);
+    const frontBlob=await canvasJpegBlob(frontCard,0.98);
+    const backBlob=await canvasJpegBlob(backCard,0.98);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+    await chargeOne("SENIOR"); // 1 point per PDF, after successful generation
+    const base=baseName(file.name);
+    await downloadBlob(mergedBlob,base+"_senior_side_by_side.jpg");
+    await downloadBlob(frontBlob,base+"_senior_front.jpg");
+    await downloadBlob(backBlob,base+"_senior_back.jpg");
+    await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_senior_A4.pdf");
+    statusEl.textContent=file.name+": Senior Citizen Card Side-by-Side/Front/Back/A4 Done!";
+    if(pdf.destroy)await pdf.destroy();
+    queues.SENIOR=queues.SENIOR.filter(x=>x!==file);renderLists();
   }
   return true;
 }
