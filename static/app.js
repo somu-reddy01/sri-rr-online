@@ -1076,10 +1076,10 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   pasteMultiply(x,emb,96*s,20*s,104*s,175*s); // second pass = darker emblem
   pasteMultiply(x,relCrop(front,F(193),G(143),F(54),G(20)),92*s,198*s,112*s,24*s);
   pasteMultiply(x,aadhaarRecolorBrush(relCrop(front,F(310),G(54),F(640),G(72))),
-    325*s,48*s,855*s,148*s);
+    325*s,48*s,885*s,148*s);
   pasteMultiply(x,relCrop(front,F(1032),G(45),F(142),G(102)),1226*s,18*s,332*s,234*s);
   drawFitText(x,"భారత ప్రభుత్వం",570*s,58*s,278*s,(52*s)+"px 'Noto Sans Telugu',Arial");
-  drawFitText(x,"Government of India",505*s,140*s,425*s,(48*s)+"px Arial");
+  drawFitText(x,"Government of India",500*s,140*s,415*s,(46*s)+"px Arial");
   if(d.issued){x.save();x.translate(68*s,744*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
     x.fillText("Aadhaar No. Issued: "+d.issued,0,0);x.restore();}
@@ -1151,13 +1151,13 @@ function aadhaarTemplateBack(back,d,W,H){
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
   pasteMultiply(x,aadhaarRecolorBrush(relCrop(back,F(215),G(38),F(640),G(92)),true),
-    315*s,45*s,920*s,135*s);
+    315*s,45*s,960*s,135*s);
   const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
   // Bold black header text over saturated orange (Telugu) / green (English).
-  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",440*s,54*s,680*s,"bold "+(46*s)+"px 'Noto Sans Telugu',Arial","#000");
-  drawFitText(x,"Unique Identification Authority of India",415*s,122*s,730*s,"bold "+(44*s)+"px Arial","#000");
+  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",420*s,55*s,620*s,"bold "+(44*s)+"px 'Noto Sans Telugu',Arial","#000");
+  drawFitText(x,"Unique Identification Authority of India",390*s,123*s,660*s,"bold "+(42*s)+"px Arial","#000");
   if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
     x.fillText("Details as on: "+d.details,0,0);x.restore();x.textBaseline="top";}
