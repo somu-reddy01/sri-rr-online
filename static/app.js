@@ -31,12 +31,13 @@ const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"�
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
+function convertLabel(m){const l=MODE_LABELS[m];return l.startsWith("Convert ")?l:"Convert "+l.replace(/^Generate /,"");}
 function svcCard(m){
  return `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
  ((m==="QR"||m==="AGE")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
  `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
- `<button class="convert" onclick="convertOne('${m}')">${MODE_LABELS[m]}</button>`+
+ `<button class="convert" onclick="convertOne('${m}')">${convertLabel(m)}</button>`+
  (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
  `<div class="file-list" id="list-${m}"></div></div>`;
 }
