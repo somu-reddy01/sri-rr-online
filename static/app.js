@@ -562,14 +562,24 @@ function passportReplaceBg(canvas,hex){
   const w=canvas.width,h=canvas.height,x=canvas.getContext("2d");
   const img=x.getImageData(0,0,w,h),d=img.data;
   const tr=parseInt(hex.slice(1,3),16),tg=parseInt(hex.slice(3,5),16),tb=parseInt(hex.slice(5,7),16);
-  // Reference background colour = average of the four corners (5x5 each).
-  let br=0,bg=0,bb=0,n=0;
-  for(const [cx,cy] of [[0,0],[w-5,0],[0,h-5],[w-5,h-5]])
-    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const p=((cy+j)*w+cx+i)*4;br+=d[p];bg+=d[p+1];bb+=d[p+2];n++;}
-  br/=n;bg/=n;bb/=n;
+  // Reference background colour = MEDIAN of the TOP border strip only.
+  // (Averaging all four corners failed on real photos: bottom corners are
+  // usually white clothing/shoulders, which washed out a saturated blue
+  // background so no flood-fill seed matched and nothing changed.)
+  const rs=[],gs=[],bs=[];
+  const topRows=Math.max(3,Math.round(h*0.02));
+  for(let j=0;j<topRows;j++)for(let i=0;i<w;i+=2){const p=(j*w+i)*4;rs.push(d[p]);gs.push(d[p+1]);bs.push(d[p+2]);}
+  const sideRows=Math.round(h*0.25);
+  for(let j=0;j<sideRows;j+=2)for(const i of [0,1,w-2,w-1]){const p=(j*w+i)*4;rs.push(d[p]);gs.push(d[p+1]);bs.push(d[p+2]);}
+  const median=a=>{a.sort((p,q)=>p-q);return a[Math.floor(a.length/2)];};
+  const br=median(rs),bg=median(gs),bb=median(bs);
   const distBg=p=>{const dr=d[p]-br,dg=d[p+1]-bg,db=d[p+2]-bb;return Math.sqrt(dr*dr+dg*dg+db*db);};
   const mask=new Uint8Array(w*h),stack=[];
-  const seed=(sx,sy)=>{const s=sy*w+sx;if(!mask[s]&&distBg(s*4)<95){mask[s]=1;stack.push(s);}};
+  // Protect lower-central clothing zone: white shirt on white background is
+  // indistinguishable from background and must not be recoloured.
+  const lightBg=Math.min(br,bg,bb)>170&&(Math.max(br,bg,bb)-Math.min(br,bg,bb))<45;
+  const clothing=(px2,py2)=>lightBg&&py2>h*0.74&&px2>w*0.16&&px2<w*0.84;
+  const seed=(sx,sy)=>{const s=sy*w+sx;if(!mask[s]&&!clothing(sx,sy)&&distBg(s*4)<130){mask[s]=1;stack.push(s);}};
   for(let i=0;i<w;i++){seed(i,0);seed(i,h-1);}
   for(let j=0;j<h;j++){seed(0,j);seed(w-1,j);}
   while(stack.length){
@@ -577,18 +587,19 @@ function passportReplaceBg(canvas,hex){
     const nb=[[sx+1,sy],[sx-1,sy],[sx,sy+1],[sx,sy-1]];
     for(const [nx,ny] of nb){
       if(nx<0||ny<0||nx>=w||ny>=h)continue;
-      const q=ny*w+nx;if(mask[q])continue;
+      const q=ny*w+nx;if(mask[q]||clothing(nx,ny))continue;
       const qp=q*4,dr=d[qp]-d[sp],dg=d[qp+1]-d[sp+1],db=d[qp+2]-d[sp+2];
-      // Grow through smooth background (small local step) that stays near border colour.
-      if(Math.sqrt(dr*dr+dg*dg+db*db)<30&&distBg(qp)<110){mask[q]=1;stack.push(q);}
+      // Grow through smooth/gradient background (moderate local step for JPEG
+      // noise and studio-light falloff) that stays near the border colour.
+      if(Math.sqrt(dr*dr+dg*dg+db*db)<42&&distBg(qp)<175){mask[q]=1;stack.push(q);}
     }
   }
   for(let s=0;s<w*h;s++){
     if(!mask[s])continue;
     const p=s*4,sx=s%w,sy=(s-sx)/w;
-    // Feather pixels touching the person to avoid a hard halo.
+    // Light feather only on pixels touching the person, to avoid a colour halo.
     const edge=(sx+1<w&&!mask[s+1])||(sx>0&&!mask[s-1])||(sy+1<h&&!mask[s+w])||(sy>0&&!mask[s-w]);
-    const a=edge?0.55:1;
+    const a=edge?0.85:1;
     d[p]=Math.round(d[p]*(1-a)+tr*a);d[p+1]=Math.round(d[p+1]*(1-a)+tg*a);d[p+2]=Math.round(d[p+2]*(1-a)+tb*a);
   }
   x.putImageData(img,0,0);return canvas;
