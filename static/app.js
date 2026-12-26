@@ -2,14 +2,14 @@ const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],[
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
-["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
+["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
 const MODE_HINTS={IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
 AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
-PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/PNG/WebP • 1 point / image",
+PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
 const queues={};MODES.forEach(([m])=>queues[m]=[]);
@@ -526,7 +526,7 @@ function extraControls(m){
     `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt')">Download TXT</button>`+
     `<button type="button" class="choose" onclick="downloadOcrEditor('doc')">Download DOC</button>`+
     `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
-  if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
+  if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
@@ -876,7 +876,7 @@ async function convertPdfPages(){
 }
 async function convertImgFormat(){
   const files=[...queues.IMG_FORMAT];
-  if(!files.length){statusEl.textContent="Choose File first for JPG / PNG / WebP Converter";return false;}
+  if(!files.length){statusEl.textContent="Choose File first for JPG / JPEG / PNG / WebP Converter";return false;}
   const type=$("opt-imgformat-type").value;
   const mime=type==="png"?"image/png":type==="webp"?"image/webp":"image/jpeg";
   for(const file of files){
@@ -887,12 +887,12 @@ async function convertImgFormat(){
       const c=document.createElement("canvas");
       c.width=Math.max(1,Math.round(loaded.width*scale));c.height=Math.max(1,Math.round(loaded.height*scale));
       const x=c.getContext("2d");
-      if(type==="jpg"){x.fillStyle="white";x.fillRect(0,0,c.width,c.height);}
+      if(type==="jpg"||type==="jpeg"){x.fillStyle="white";x.fillRect(0,0,c.width,c.height);}
       x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
       x.drawImage(loaded.img,0,0,c.width,c.height);
       const blob=await new Promise(r=>c.toBlob(r,mime,0.95));
       if(!blob||blob.type!==mime)
-        throw new Error(file.name+": ee browser lo "+type.toUpperCase()+" support ledu buddie. JPG/PNG try cheyyi."+NO_CHARGE_MSG);
+        throw new Error(file.name+": ee browser lo "+type.toUpperCase()+" support ledu buddie. JPG/JPEG/PNG try cheyyi."+NO_CHARGE_MSG);
       await chargeOne("IMG_FORMAT"); // 1 point / image, after output ready
       await downloadBlob(blob,baseName(file.name)+"."+type);
       statusEl.textContent=file.name+": "+type.toUpperCase()+" ready, "+fmtKB(blob.size);
