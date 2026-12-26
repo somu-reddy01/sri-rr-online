@@ -893,16 +893,27 @@ function roundedCard(c){
   x.clip();x.drawImage(c,0,0);return out;
 }
 function wrapLines(x,text,maxW){
-  const redLines=L.red||AADHAAR_LANGS.hi.red;
-  const redFont=L.redFont||AADHAAR_LANGS.hi.redFont;
-  const lines=[
-    [redLines[0],"bold "+(30*s)+"px "+redFont],
-    [redLines[1],"bold "+(30*s)+"px "+redFont],
-    ["Aadhaar is proof of identity, not of citizenship or date of birth. It should be",
-     "bold "+(30*s)+"px Arial"],
-    ["used with verification (online authentication, or scanning of QR code / offline XML).",
-     (30*s)+"px Arial"]];
+  const words=String(text||"").split(/\s+/).filter(Boolean),lines=[];let cur="";
+  for(const w of words){
+    const t=cur?cur+" "+w:w;
+    if(x.measureText(t).width<=maxW||!cur)cur=t;
+    else{lines.push(cur);cur=w;}
+  }
+  if(cur)lines.push(cur);
+  return lines;
+}
+function fitWrapText(x,text,px,py,maxW,maxH,baseSize){
+  let size=baseSize,lines=[];
+  while(size>=baseSize*0.5){
+    x.font=size+"px Arial";
+    lines=wrapLines(x,text,maxW);
+    if(lines.length*size*1.28<=maxH)break;
+    size*=0.92;
+  }
+  x.save();x.font=size+"px Arial";x.fillStyle="#111";x.textBaseline="top";x.textAlign="left";
+  const lineH=size*1.28;
   lines.forEach((l,i)=>x.fillText(l,px,py+i*lineH));
+  x.restore();
   return{size,lines:lines.length,endY:py+lines.length*lineH};
 }
 
@@ -1178,11 +1189,11 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   }
   x.strokeStyle="#dc0000";x.lineWidth=5*s;
   x.strokeRect(488*s,611*s,1048*s,157*s);
+  const redLines=L.red||AADHAAR_LANGS.hi.red;
+  const redFont=L.redFont||AADHAAR_LANGS.hi.redFont;
   const lines=[
-    ["आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन",
-     "bold "+(30*s)+"px 'Noto Sans Devanagari',Arial"],
-    ["प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।",
-     "bold "+(30*s)+"px 'Noto Sans Devanagari',Arial"],
+    [redLines[0],"bold "+(30*s)+"px "+redFont],
+    [redLines[1],"bold "+(30*s)+"px "+redFont],
     ["Aadhaar is proof of identity, not of citizenship or date of birth. It should be",
      "bold "+(30*s)+"px Arial"],
     ["used with verification (online authentication, or scanning of QR code / offline XML).",
