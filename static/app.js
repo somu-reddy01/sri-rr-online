@@ -741,7 +741,7 @@ function aadhaarRecolorBrush(el,smooth){
   // header text inside the brush is erased, else white (multiply-invisible).
   // smooth (back card): row edges median-smoothed and orange->green boundary
   // made monotonic, so tapered brush ends stay but the colour split between
-  // the Telugu (orange) and English (green) lines is clean, not jagged.
+  // the regional (orange) and English (green) lines is clean, not jagged.
   const x=el.getContext("2d"),w=el.width,h=el.height;
   const im=x.getImageData(0,0,w,h),d=im.data,cls=new Int8Array(w*h);
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
@@ -893,39 +893,81 @@ function roundedCard(c){
   x.clip();x.drawImage(c,0,0);return out;
 }
 function wrapLines(x,text,maxW){
-  const lines=[];let line="";
-  const pushWord=(w)=>{
-    while(x.measureText(w).width>maxW&&w.length>1){
-      let n=w.length;
-      while(n>1&&x.measureText(w.slice(0,n)).width>maxW)n--;
-      if(line){lines.push(line);line="";}
-      lines.push(w.slice(0,n));w=w.slice(n);
-    }
-    const t=line?line+" "+w:w;
-    if(x.measureText(t).width>maxW&&line){lines.push(line);line=w;}
-    else line=t;
-  };
-  for(const w of (text||"").split(/\s+/).filter(Boolean))pushWord(w);
-  if(line)lines.push(line);
-  return lines;
-}
-function wrapText(x,text,px,py,maxW,lineH){
-  const ls=wrapLines(x,text,maxW);
-  ls.forEach((l,i)=>x.fillText(l,px,py+i*lineH));
-  return py+Math.max(0,ls.length-1)*lineH;
-}
-function fitWrapText(x,text,px,py,maxW,maxH,baseFont){
-  // Auto-shrink font until every wrapped line fits maxH; never cut lines.
-  let size=baseFont,lines=[];
-  for(;size>=baseFont*0.55;size-=Math.max(1,baseFont*0.05)){
-    x.font=size+"px Arial";
-    lines=wrapLines(x,text,maxW);
-    if(lines.length*size*1.28<=maxH)break;
-  }
-  x.font=size+"px Arial";
-  const lineH=size*1.28;
+  const redLines=L.red||AADHAAR_LANGS.hi.red;
+  const redFont=L.redFont||AADHAAR_LANGS.hi.redFont;
+  const lines=[
+    [redLines[0],"bold "+(30*s)+"px "+redFont],
+    [redLines[1],"bold "+(30*s)+"px "+redFont],
+    ["Aadhaar is proof of identity, not of citizenship or date of birth. It should be",
+     "bold "+(30*s)+"px Arial"],
+    ["used with verification (online authentication, or scanning of QR code / offline XML).",
+     (30*s)+"px Arial"]];
   lines.forEach((l,i)=>x.fillText(l,px,py+i*lineH));
   return{size,lines:lines.length,endY:py+lines.length*lineH};
+}
+
+// Regional language of the e-Aadhaar (detected from PDF text script).
+// Header/footer/red-box strings per language; name/DOB/gender labels are
+// taken from the PDF text itself, so any regional card keeps its language
+// instead of being forced into Telugu.
+const AADHAAR_LANGS={
+  te:{font:"'Noto Sans Telugu',Arial",front:"భారత ప్రభుత్వం",
+    back:"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",
+    foot:["నా ","ఆధార్,"," నా గుర్తింపు"],mob:"Mob: ",
+    red:["आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन",
+         "प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।"],
+    redFont:"'Noto Sans Devanagari',Arial"},
+  kn:{font:"'Noto Sans Kannada',Arial",front:"ಭಾರತ ಸರ್ಕಾರ",
+    back:"ಭಾರತೀಯ ವಿಶಿಷ್ಟ ಗುರುತು ಪ್ರಾಧಿಕಾರ",
+    foot:["ನನ್ನ ","ಆಧಾರ್,"," ನನ್ನ ಗುರುತು"],mob:"Mobile: ",
+    red:["ಆಧಾರ್ ಗುರುತಿನ ಪುರಾವೆಯಾಗಿದೆ, ಪೌರತ್ವ ಅಥವಾ ಜನ್ಮ ದಿನಾಂಕದ ಪುರಾವೆ ಅಲ್ಲ. ಇದನ್ನು",
+         "ಆನ್‌ಲೈನ್ ದೃಢೀಕರಣ ಅಥವಾ QR ಕೋಡ್ / ಆಫ್‌ಲೈನ್ XML ಸ್ಕ್ಯಾನಿಂಗ್‌ನೊಂದಿಗೆ ಮಾತ್ರ ಬಳಸಬೇಕು."],
+    redFont:"'Noto Sans Kannada',Arial"},
+  hi:{font:"'Noto Sans Devanagari',Arial",front:"भारत सरकार",
+    back:"भारतीय विशिष्ट पहचान प्राधिकरण",
+    foot:["मेरा ","आधार,"," मेरी पहचान"],mob:"Mob: ",
+    red:["आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन",
+         "प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।"],
+    redFont:"'Noto Sans Devanagari',Arial"},
+  bn:{font:"'Noto Sans Bengali',Arial",front:"ভারত সরকার",
+    back:"ভারতীয় অনন্য শনাক্তকরণ কর্তৃপক্ষ",
+    foot:["আমার ","আধার,"," আমার পরিচয়"],mob:"Mob: "},
+  pa:{font:"'Noto Sans Gurmukhi',Arial",front:"ਭਾਰਤ ਸਰਕਾਰ",
+    back:"ਭਾਰਤੀ ਵਿਲੱਖਣ ਪਛਾਣ ਅਥਾਰਟੀ",
+    foot:["ਮੇਰਾ ","ਆਧਾਰ,"," ਮੇਰੀ ਪਛਾਣ"],mob:"Mob: "},
+  gu:{font:"'Noto Sans Gujarati',Arial",front:"ભારત સરકાર",
+    back:"ભારતીય વિશિષ્ટ ઓળખ સત્તામંડળ",
+    foot:["મારું ","આધાર,"," મારી ઓળખ"],mob:"Mob: "},
+  or:{font:"'Noto Sans Oriya',Arial",front:"ଭାରତ ସରକାର",
+    back:"ଭାରତୀୟ ଅନନ୍ୟ ଚିହ୍ନଟ ପ୍ରାଧିକରଣ",
+    foot:["ମୋର ","ଆଧାର,"," ମୋର ପରିଚୟ"],mob:"Mob: "},
+  ta:{font:"'Noto Sans Tamil',Arial",front:"இந்திய அரசு",
+    back:"இந்திய தனித்துவ அடையாள ஆணையம்",
+    foot:["எனது ","ஆதார்,"," எனது அடையாளம்"],mob:"Mob: "},
+  ur:{font:"'Noto Nastaliq Urdu',Arial",front:"حکومت ہند",
+    back:"بھارتی منفرد شناختی اتھارٹی",
+    foot:["میرا ","آدھار،"," میری شناخت"],mob:"Mob: "},
+  ml:{font:"'Noto Sans Malayalam',Arial",front:"ഭാരത സർക്കാർ",
+    back:"ഭാരതീയ സവിശേഷ തിരിച്ചറിയൽ അതോറിറ്റി",
+    foot:["എന്റെ ","ആധാർ,"," എന്റെ തിരിച്ചറിയൽ"],mob:"Mob: "}
+};
+function aadhaarLang(d){return AADHAAR_LANGS[d&&d.lang]||AADHAAR_LANGS.te;}
+function aadhaarBrush(x,dx,dy,dw,dh,s){
+  // Clean synthetic orange/green brush (like reference card): solid bands
+  // with a tapered tail. Recolouring the source crop left ragged edges and
+  // stray green dashes where the source brush tail broke up.
+  const band=(y0,h,colour,tail)=>{
+    x.fillStyle=colour;x.beginPath();
+    x.moveTo(dx+26*s,y0+h*0.08);
+    x.quadraticCurveTo(dx-4*s,y0+h*0.45,dx+22*s,y0+h*0.92);
+    x.quadraticCurveTo(dx+dw*0.45,y0+h*1.02,dx+dw-tail,y0+h*0.88);
+    x.quadraticCurveTo(dx+dw,y0+h*0.66,dx+dw-10*s,y0+h*0.40);
+    x.quadraticCurveTo(dx+dw-tail*0.75,y0+h*0.16,dx+dw-tail,y0+h*0.10);
+    x.quadraticCurveTo(dx+dw*0.45,y0-h*0.04,dx+26*s,y0+h*0.08);
+    x.closePath();x.fill();
+  };
+  band(dy,dh*0.46,"#f07d00",150*s);
+  band(dy+dh*0.52,dh*0.46,"#00b065",90*s);
 }
 function aadhaarParse(items){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
@@ -959,26 +1001,27 @@ function aadhaarParse(items){
     const m=(t||"").match(/^([A-Za-z][A-Za-z.']*(?: [A-Za-z][A-Za-z.']*)*)/);
     return m?m[1].replace(/\s+/g," ").trim():"";
   };
-  const cleanTe=(t)=>{
-    // Keep Telugu runs only; merge fragments split by stray spaces: a token
-    // that is 1 char, or starts with a matra/conjunct sign, belongs to the
-    // previous word (e.g. "పునీ త" -> "పునీత").
-    const toks=((t||"").match(/[\u0C00-\u0C7F]+/g)||[])
-      .filter(w=>!/^(చిరు|నామా|పురుషుడు|స్త్రీ|ప్రభుత్వం|విశిష్ట|పుట్టిన|తేదీ)$/.test(w));
+  const INDIC=/[\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/;
+  const cleanReg=(t,keep)=>{
+    // Keep regional-script runs only; merge fragments split by stray spaces:
+    // a token that is 1 char, or starts with a combining mark, belongs to
+    // the previous word.
+    const toks=((t||"").match(/[\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u200C\u200D]+/g)||[])
+      .filter(w=>keep||!/^(చిరు|నామా|పురుషుడు|స్త్రీ|ప్రభుత్వం|ವಿಶಿಷ್ಟ|పుట్టిన|తేదీ)$/.test(w));
     const out=[];
     for(const w of toks){
-      if(out.length&&(w.length<=1||/^[\u0C3C-\u0C4D\u0C55-\u0C56]/.test(w)))
+      if(out.length&&(w.length<=1||/^\p{M}/u.test(w)))
         out[out.length-1]+=w;
       else out.push(w);
     }
     return out.join(" ");
   };
-  const isTe=(t)=>/[\u0C00-\u0C7F]/.test(t)&&!/[A-Za-z]/.test(t);
+  const isReg=(t)=>INDIC.test(t)&&!/[A-Za-z]/.test(t);
   // Anchor on the front-card DOB line: name lines sit directly above it in
   // the same left column (Telugu name, then English name, then DOB, gender).
   // This beats "longest ALL-CAPS line", which picks address lines such as
   // "NEW KAINIKATTU STREET" when the person's name is short.
-  let nameTe="",nameEn="";
+  let nameReg="",nameEn="";
   const dobLine=lines.find(l=>/DOB:/.test(l.text)&&l.x<250);
   if(dobLine){
     const above=lines.filter(l=>l.y>dobLine.y+3&&l.y<dobLine.y+38&&
@@ -986,15 +1029,15 @@ function aadhaarParse(items){
       .sort((a,b)=>a.y-b.y); // closest to DOB first
     const enLine=above.find(l=>/[A-Za-z]/.test(l.text)&&!ADDR_WORDS.test(l.text));
     if(enLine)nameEn=cleanEn(enLine.text);
-    const teLine=above.find(l=>isTe(l.text)&&(!enLine||l.y>enLine.y));
-    if(teLine)nameTe=cleanTe(teLine.text);
+    const teLine=above.find(l=>isReg(l.text)&&(!enLine||l.y>enLine.y));
+    if(teLine)nameReg=cleanReg(teLine.text);
   }
   // Fallback: letter block at top of page — "To" then Telugu name, English name.
-  if(!nameEn||!nameTe){
+  if(!nameEn||!nameReg){
     const ti=lines.findIndex(l=>l.text==="To");
     if(ti>=0){
       const below=lines.slice(ti+1).filter(l=>Math.abs(l.x-lines[ti].x)<30&&l.text);
-      if(!nameTe){const t=below.find(l=>isTe(l.text));if(t)nameTe=cleanTe(t.text);}
+      if(!nameReg){const t=below.find(l=>isReg(l.text));if(t)nameReg=cleanReg(t.text);}
       if(!nameEn){
         const e=below.find(l=>/[A-Za-z]/.test(l.text)&&!ADDR_WORDS.test(l.text)&&
           !/^[SW]\/O\b/i.test(l.text));
@@ -1009,18 +1052,29 @@ function aadhaarParse(items){
       .sort((a,b)=>b.text.length-a.text.length)
       .map(l=>cleanEn(l.text))[0]||"";
   }
-  if(!nameTe){
-    nameTe=lines.filter(l=>l.x<250&&isTe(l.text))
-      .map(l=>cleanTe(l.text)).filter(t=>t.split(" ").length>=2)
+  if(!nameReg){
+    nameReg=lines.filter(l=>l.x<250&&isReg(l.text))
+      .map(l=>cleanReg(l.text)).filter(t=>t.split(" ").length>=2)
       .sort((a,b)=>b.length-a.length)[0]||"";
   }
   // Gender from the front-card line near DOB (right column may contain
   // address text); FEMALE must be checked before MALE.
-  let gender="";
+  let gender="",genderReg="";
   const genLine=lines.find(l=>l.x<250&&/\b(FEMALE|MALE)\b/.test(l.text)&&
     (!dobLine||Math.abs(l.y-dobLine.y)<25));
-  if(genLine)gender=/FEMALE/.test(genLine.text)?"FEMALE":"MALE";
+  if(genLine){gender=/FEMALE/.test(genLine.text)?"FEMALE":"MALE";
+    genderReg=cleanReg(genLine.text.split(/FEMALE|MALE/)[0],true);}
   else gender=/FEMALE/.test(text)?"FEMALE":"MALE";
+  const dobLabel=dobLine?cleanReg(dobLine.text.split(/DOB:/)[0],true):"";
+  // Dominant Indic script in the PDF text = card language.
+  const BLOCKS=[["hi",0x0900,0x097F],["bn",0x0980,0x09FF],["pa",0x0A00,0x0A7F],
+    ["gu",0x0A80,0x0AFF],["or",0x0B00,0x0B7F],["ta",0x0B80,0x0BFF],
+    ["te",0x0C00,0x0C7F],["kn",0x0C80,0x0CFF],["ml",0x0D00,0x0D7F],["ur",0x0600,0x06FF]];
+  let lang="te",best=0;
+  for(const[code,lo,hi]of BLOCKS){
+    let n=0;for(const ch of text){const c=ch.codePointAt(0);if(c>=lo&&c<=hi)n++;}
+    if(n>best){best=n;lang=code;}
+  }
   // English address: right-column lines after "Address:" until PIN included.
   // Do NOT stop at "Details as on:"/front-card segments: with a long address
   // the state+PIN line sits below those segments in y order, and breaking
@@ -1050,10 +1104,10 @@ function aadhaarParse(items){
     }
   }
   return{
-    nameTe,nameEn,
+    lang,nameReg,nameTe:nameReg,nameEn,dobLabel,genderReg,
     dob:grab(/DOB:\s*(\d{2}\/\d{2}\/\d{4})/),
     gender,
-    genderTe:gender==="FEMALE"?"స్త్రీ":"పురుషుడు",
+    genderTe:genderReg||(gender==="FEMALE"?"స్త్రీ":"పురుషుడు"),
     mobile:grab(/Mobile(?:\s*No\.?|\s*Number)?\s*:\s*(?:\+91[\s-]?)?(\d{10})/i),
     aadhaar:grab(/(\d{4} \d{4} \d{4})/),
     vid:grab(/VID\s*:\s*([\d ]{14,19})/).replace(/\s+/g," ").trim(),
@@ -1067,20 +1121,24 @@ async function aadhaarData(pdf){
   const tc=await page.getTextContent();
   return aadhaarParse(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})));
 }
-function aadhaarTemplateFront(front,d,W,H,showPhone){
+function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   // Coordinates measured pixel-close from Mana Seva 1600x1005 output.
   // Source element fractions measured on e-Aadhaar front crop (1199x710 ref).
   const c=aadhaarBg(W,H),x=c.getContext("2d"),s=W/1600;
   const F=(n)=>n/1199, G=(n)=>n/710;
   x.fillStyle="#0a0a0a";x.textBaseline="top";
-  const emb=relCrop(front,F(190),G(42),F(55),G(98));
-  pasteMultiply(x,emb,96*s,20*s,104*s,175*s);
-  pasteMultiply(x,emb,96*s,20*s,104*s,175*s); // second pass = darker emblem
-  pasteMultiply(x,relCrop(front,F(193),G(143),F(54),G(20)),92*s,198*s,112*s,24*s);
-  pasteMultiply(x,aadhaarRecolorBrush(relCrop(front,F(310),G(54),F(640),G(72))),
-    325*s,48*s,885*s,148*s);
-  pasteMultiply(x,relCrop(front,F(1032),G(45),F(142),G(102)),1226*s,18*s,332*s,234*s);
-  drawFitText(x,"భారత ప్రభుత్వం",570*s,58*s,278*s,(52*s)+"px 'Noto Sans Telugu',Arial");
+  const L=aadhaarLang(d);
+  // Emblem + Aadhaar logo from the BACK card crop (fixed/clear there);
+  // some front cards (e.g. Kannada) have no logo and the front emblem
+  // crop is offset by the left margin, so it came out blank.
+  const emb=aadhaarEnhance(relCrop(back,F(52),G(38),F(70),G(100)));
+  pasteMultiply(x,emb,92*s,20*s,126*s,180*s);
+  pasteMultiply(x,emb,92*s,20*s,126*s,180*s);
+  aadhaarBrush(x,325*s,48*s,885*s,148*s,s);
+  const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
+  pasteMultiply(x,logo,1226*s,18*s,332*s,234*s);
+  pasteMultiply(x,logo,1226*s,18*s,332*s,234*s);
+  drawFitText(x,L.front,570*s,58*s,360*s,(52*s)+"px "+L.font);
   drawFitText(x,"Government of India",500*s,140*s,415*s,(46*s)+"px Arial");
   if(d.issued){x.save();x.translate(68*s,744*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
@@ -1100,23 +1158,23 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   x.font=(25*s)+"px Arial";x.textBaseline="top";
   x.fillText(d.aadhaar,1362*s,500*s);
   const tx=458*s;
-  drawFitText(x,d.nameTe,tx+6*s,264*s,466*s,(46*s)+"px 'Noto Sans Telugu',Arial");
+  drawFitText(x,d.nameReg,tx+6*s,264*s,620*s,(46*s)+"px "+L.font);
   drawFitText(x,d.nameEn,tx,340*s,606*s,(42*s)+"px Arial");
-  x.font=(46*s)+"px 'Noto Sans Telugu',Arial";
-  const dobTe="పుట్టిన తేదీ/";
+  x.font=(46*s)+"px "+L.font;
+  const dobTe=(d.dobLabel||"పుట్టిన తేదీ")+"/";
   x.fillText(dobTe,tx+6*s,398*s);
   const dobW=x.measureText(dobTe).width;
   x.font=(42*s)+"px Arial";
   x.fillText("DOB: "+d.dob,tx+dobW+12*s,404*s);
-  x.font=(46*s)+"px 'Noto Sans Telugu',Arial";
-  const genTe=d.genderTe+"/ ";
+  x.font=(46*s)+"px "+L.font;
+  const genTe=(d.genderReg||d.genderTe)+"/ ";
   x.fillText(genTe,tx+6*s,469*s);
   const genW=x.measureText(genTe).width;
   x.font=(42*s)+"px Arial";
   x.fillText(d.gender,tx+genW+12*s,475*s);
   if(showPhone&&d.mobile){
     x.font=(55*s)+"px Arial";
-    x.fillText("Mob: "+d.mobile,464*s,524*s);
+    x.fillText(L.mob+d.mobile,464*s,524*s);
   }
   x.strokeStyle="#dc0000";x.lineWidth=5*s;
   x.strokeRect(488*s,611*s,1048*s,157*s);
@@ -1138,9 +1196,13 @@ function aadhaarTemplateFront(front,d,W,H,showPhone){
   x.textAlign="left";x.fillStyle="#dc0000";
   x.font="bold "+(13*s)+"px Arial";
   x.fillText("UIDAIGO".repeat(70),0,882*s);
-  drawFitText(x,"నా ",405*s,902*s,95*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial");
-  drawFitText(x,"ఆధార్,",502*s,902*s,250*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial","#dc0000");
-  drawFitText(x," నా గుర్తింపు",754*s,902*s,442*s,"bold "+(70*s)+"px 'Noto Sans Telugu',Arial");
+  x.font="bold "+(70*s)+"px "+L.font;
+  const footW=L.foot.map(t=>x.measureText(t).width);
+  let fx=(1600*s-footW.reduce((a,b)=>a+b,0))/2;
+  L.foot.forEach((t,i)=>{
+    x.fillStyle=i===1?"#dc0000":"#0a0a0a";
+    x.fillText(t,fx,902*s);fx+=footW[i];
+  });
   return roundedCard(c);
 }
 function aadhaarTemplateBack(back,d,W,H){
@@ -1152,13 +1214,13 @@ function aadhaarTemplateBack(back,d,W,H){
   const emb=aadhaarEnhance(relCrop(back,F(52),G(38),F(70),G(100)));
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
-  pasteMultiply(x,aadhaarRecolorBrush(relCrop(back,F(215),G(38),F(640),G(92)),true),
-    315*s,45*s,960*s,135*s);
+  aadhaarBrush(x,315*s,45*s,960*s,135*s,s);
   const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
-  // Bold black header text over saturated orange (Telugu) / green (English).
-  drawFitText(x,"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",420*s,55*s,620*s,"bold "+(44*s)+"px 'Noto Sans Telugu',Arial","#000");
+  // Bold black header text over saturated orange (regional) / green (English).
+  const L=aadhaarLang(d);
+  drawFitText(x,L.back,420*s,55*s,620*s,"bold "+(44*s)+"px "+L.font,"#000");
   drawFitText(x,"Unique Identification Authority of India",390*s,123*s,660*s,"bold "+(42*s)+"px Arial","#000");
   if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
     x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
@@ -1213,7 +1275,7 @@ async function convertAadhaar(){
     const mobile=d.mobile;
     if(newDesign){
       if(d.aadhaar&&d.nameEn){
-        frontCard=aadhaarTemplateFront(front,d,W,H,showPhone);
+        frontCard=aadhaarTemplateFront(front,back,d,W,H,showPhone);
         backCard=aadhaarTemplateBack(back,d,W,H);
       }else{ // fallback: crop + gradient
         if(showPhone)front=aadhaarInsertMobile(front,mobile);
@@ -1232,6 +1294,12 @@ async function convertAadhaar(){
     ax.drawImage(backCard,cx,300+ch+120,cw,ch);
     ax.strokeStyle="#999";ax.lineWidth=2;
     ax.strokeRect(cx,300,cw,ch);ax.strokeRect(cx,300+ch+120,cw,ch);
+    // Side-by-side merged image (front+back) every conversion, primary output.
+    const merged=document.createElement("canvas");
+    merged.width=W*2;merged.height=H;
+    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,W*2,H);
+    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W,0);
+    const mergedBlob=await canvasJpegBlob(merged,JQ);
     const frontBlob=await canvasJpegBlob(frontCard,JQ);
     const backBlob=await canvasJpegBlob(backCard,JQ);
     const a4Blob=await canvasJpegBlob(a4,0.95);
@@ -1239,10 +1307,11 @@ async function convertAadhaar(){
       width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
     await chargeOne("AADHAAR");
     const base=baseName(file.name);
+    await downloadBlob(mergedBlob,base+"_aadhaar_side_by_side.jpg");
     await downloadBlob(frontBlob,base+"_aadhaar_front.jpg");
     await downloadBlob(backBlob,base+"_aadhaar_back.jpg");
     await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_aadhaar_A4.pdf");
-    statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Front/Back/A4 Done!"+((showPhone&&!mobile)?" (PDF lo mobile number ledu, Mob line veyyaledu)":"");
+    statusEl.textContent=file.name+": Aadhaar PVC "+W+"x"+H+" Side-by-Side/Front/Back/A4 Done!"+((showPhone&&!mobile)?" (PDF lo mobile number ledu, Mob line veyyaledu)":"");
     if(pdf.destroy)await pdf.destroy();
     queues.AADHAAR=queues.AADHAAR.filter(x=>x!==file);renderLists();
   }
