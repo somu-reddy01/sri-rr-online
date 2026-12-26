@@ -984,8 +984,10 @@ function aadhaarBrush(x,dx,dy,dw,dh,s){
     x.quadraticCurveTo(dx+dw*0.45,y0-h*0.04,dx+26*s,y0+h*0.08);
     x.closePath();x.fill();
   };
+  x.save();
   band(dy,dh*0.46,"#f07d00",150*s);
   band(dy+dh*0.52,dh*0.46,"#00b065",90*s);
+  x.restore();x.fillStyle="#0a0a0a";
 }
 function aadhaarParse(items){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
@@ -1159,7 +1161,7 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   drawFitText(x,L.front,570*s,58*s,360*s,(52*s)+"px "+L.font);
   drawFitText(x,"Government of India",500*s,140*s,415*s,(46*s)+"px Arial");
   if(d.issued){x.save();x.translate(68*s,744*s);x.rotate(-Math.PI/2);
-    x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
+    x.font=(34*s)+"px Arial";x.fillStyle="#0a0a0a";x.textBaseline="alphabetic";
     x.fillText("Aadhaar No. Issued: "+d.issued,0,0);x.restore();}
   const photo=relCrop(front,F(238),G(173),F(215),G(264));
   x.fillStyle="#fff";x.fillRect(70*s,280*s,374*s,462*s);
@@ -1173,12 +1175,12 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   const sx=sm.getContext("2d");sx.filter="grayscale(1)";
   sx.drawImage(photo,0,0,330,370);
   x.drawImage(sm,1362*s,310*s,165*s,185*s);
-  x.font=(25*s)+"px Arial";x.textBaseline="top";
+  x.fillStyle="#0a0a0a";x.font=(25*s)+"px Arial";x.textBaseline="top";
   x.fillText(d.aadhaar,1362*s,500*s);
   const tx=458*s;
   drawFitText(x,d.nameReg,tx+6*s,264*s,620*s,(46*s)+"px "+L.font);
   drawFitText(x,d.nameEn,tx,340*s,606*s,(42*s)+"px Arial");
-  x.font=(46*s)+"px "+L.font;
+  x.fillStyle="#0a0a0a";x.font=(46*s)+"px "+L.font;
   const dobTe=(d.dobLabel||"పుట్టిన తేదీ")+"/";
   x.fillText(dobTe,tx+6*s,398*s);
   const dobW=x.measureText(dobTe).width;
@@ -1191,7 +1193,7 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   x.font=(42*s)+"px Arial";
   x.fillText(d.gender,tx+genW+12*s,475*s);
   if(showPhone&&d.mobile){
-    x.font=(55*s)+"px Arial";
+    x.fillStyle="#0a0a0a";x.font=(55*s)+"px Arial";
     x.fillText(L.mob+d.mobile,464*s,524*s);
   }
   x.strokeStyle="#dc0000";x.lineWidth=5*s;
@@ -1206,7 +1208,7 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
     ["used with verification (online authentication, or scanning of QR code / offline XML).",
      (30*s)+"px Arial"]];
   lines.forEach((ln,i)=>drawFitText(x,ln[0],514*s,(618+i*37)*s,988*s,ln[1]));
-  x.textAlign="center";x.textBaseline="top";
+  x.textAlign="center";x.textBaseline="top";x.fillStyle="#0a0a0a";
   x.font="bold "+(80*s)+"px Arial";
   x.fillText(d.aadhaar,867*s,772*s);
   x.font=(38*s)+"px Arial";
@@ -1241,7 +1243,7 @@ function aadhaarTemplateBack(back,d,W,H){
   drawFitText(x,L.back,420*s,55*s,620*s,"bold "+(44*s)+"px "+L.font,"#000");
   drawFitText(x,"Unique Identification Authority of India",390*s,123*s,660*s,"bold "+(42*s)+"px Arial","#000");
   if(d.details){x.save();x.translate(42*s,720*s);x.rotate(-Math.PI/2);
-    x.font=(34*s)+"px Arial";x.textBaseline="alphabetic";
+    x.font=(34*s)+"px Arial";x.fillStyle="#111";x.textBaseline="alphabetic";
     x.fillText("Details as on: "+d.details,0,0);x.restore();x.textBaseline="top";}
   // Telugu address as image element (text layer script is unreliable),
   // English re-typeset. Dynamic crop = full Telugu lines even on long
@@ -1253,14 +1255,14 @@ function aadhaarTemplateBack(back,d,W,H){
   if(teH>182*s){teH=182*s;teW=teH*teRatio;}
   pasteMultiply(x,teAddr,80*s,228*s,teW,teH);
   pasteMultiply(x,teAddr,80*s,228*s,teW,teH);
-  x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,425*s);
+  x.fillStyle="#111";x.font="bold "+(40*s)+"px Arial";x.fillText("Address:",85*s,425*s);
   // Fit all address lines above the Aadhaar number (770*s): shrink if long.
   fitWrapText(x,d.address||"",85*s,478*s,760*s,272*s,40*s);
   const qr=relCrop(back,F(670),G(180),F(340),G(340));
   x.imageSmoothingEnabled=false;
   x.drawImage(qr,940*s,240*s,500*s,500*s);
   x.imageSmoothingEnabled=true;
-  x.font="bold "+(72*s)+"px Arial";x.textAlign="center";
+  x.fillStyle="#111";x.font="bold "+(72*s)+"px Arial";x.textAlign="center";
   x.fillText(d.aadhaar,800*s,770*s);
   x.font=(36*s)+"px Arial";
   if(d.vid)x.fillText("VID: "+d.vid,800*s,852*s);
