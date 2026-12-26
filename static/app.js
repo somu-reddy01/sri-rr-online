@@ -971,22 +971,38 @@ const AADHAAR_LANGS={
 };
 function aadhaarLang(d){return AADHAAR_LANGS[d&&d.lang]||AADHAAR_LANGS.te;}
 function aadhaarBrush(x,dx,dy,dw,dh,s){
-  // Clean synthetic orange/green brush (like reference card): solid bands
-  // with a tapered tail. Recolouring the source crop left ragged edges and
-  // stray green dashes where the source brush tail broke up.
-  const band=(y0,h,colour,tail)=>{
+  // Natural brush stroke like the original card (fixed deterministic shape,
+  // identical every conversion/language, front and back): rounded blunt
+  // left, slightly uneven top/bottom edges, right end tapering bluntly
+  // into two thin brush streaks -- NOT a smooth pointed pencil shape.
+  // Solid part extends to ~90% width so header text (incl. "India")
+  // always sits fully on the solid band.
+  const band=(y0,h,colour)=>{
+    const P=(fx,fy)=>[dx+fx*dw,y0+fy*h];
+    const pts=[[0.035,0.10],[0.16,0.035],[0.34,0.055],[0.52,0.02],
+      [0.70,0.045],[0.86,0.05],[0.905,0.09],[0.94,0.20],[0.96,0.32],
+      [0.96,0.64],[0.945,0.82],[0.91,0.93],[0.86,0.95],[0.70,0.96],
+      [0.52,0.925],[0.34,0.97],[0.16,0.93],[0.035,0.90]];
     x.fillStyle=colour;x.beginPath();
-    x.moveTo(dx+26*s,y0+h*0.08);
-    x.quadraticCurveTo(dx-4*s,y0+h*0.45,dx+22*s,y0+h*0.92);
-    x.quadraticCurveTo(dx+dw*0.45,y0+h*1.02,dx+dw-tail,y0+h*0.88);
-    x.quadraticCurveTo(dx+dw,y0+h*0.66,dx+dw-10*s,y0+h*0.40);
-    x.quadraticCurveTo(dx+dw-tail*0.75,y0+h*0.16,dx+dw-tail,y0+h*0.10);
-    x.quadraticCurveTo(dx+dw*0.45,y0-h*0.04,dx+26*s,y0+h*0.08);
+    let p=P(pts[0][0],pts[0][1]);x.moveTo(p[0],p[1]);
+    for(let i=1;i<pts.length;i++){p=P(pts[i][0],pts[i][1]);x.lineTo(p[0],p[1]);}
+    // rounded blunt left end
+    x.quadraticCurveTo(dx+0.012*dw,y0+0.50*h,dx+0.035*dw,y0+0.10*h);
     x.closePath();x.fill();
+    // two thin brush streaks trailing from the tapered end
+    for(const [sy,tip,th] of [[0.36,1.0,0.12],[0.52,1.01,0.13]]){
+      x.beginPath();
+      let q=P(0.93,sy);x.moveTo(q[0],q[1]);
+      q=P(tip-0.015,sy+0.015);x.lineTo(q[0],q[1]);
+      q=P(tip,sy+th*0.5);x.lineTo(q[0],q[1]);
+      q=P(tip-0.015,sy+th-0.015);x.lineTo(q[0],q[1]);
+      q=P(0.93,sy+th);x.lineTo(q[0],q[1]);
+      x.closePath();x.fill();
+    }
   };
   x.save();
-  band(dy,dh*0.46,"#f07d00",150*s);
-  band(dy+dh*0.52,dh*0.46,"#00b065",90*s);
+  band(dy,dh*0.46,"#f07d00");
+  band(dy+dh*0.52,dh*0.46,"#00b065");
   x.restore();x.fillStyle="#0a0a0a";
 }
 function aadhaarParse(items){
