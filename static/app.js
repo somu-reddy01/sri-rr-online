@@ -970,13 +970,8 @@ const AADHAAR_LANGS={
     foot:["എന്റെ ","ആധാർ,"," എന്റെ തിരിച്ചറിയൽ"],mob:"Mob: "}
 };
 function aadhaarLang(d){return AADHAAR_LANGS[d&&d.lang]||AADHAAR_LANGS.te;}
-function aadhaarBrush(x,dx,dy,dw,dh,s){
-  // Natural brush stroke like the original card (fixed deterministic shape,
-  // identical every conversion/language, front and back): rounded blunt
-  // left, slightly uneven top/bottom edges, right end tapering bluntly
-  // into two thin brush streaks -- NOT a smooth pointed pencil shape.
-  // Solid part extends to ~90% width so header text (incl. "India")
-  // always sits fully on the solid band.
+function aadhaarBrushSynthetic(x,dx,dy,dw,dh){
+  // Fallback only, if the source brush cannot be extracted from the card.
   const band=(y0,h,colour)=>{
     const P=(fx,fy)=>[dx+fx*dw,y0+fy*h];
     const pts=[[0.035,0.10],[0.16,0.035],[0.34,0.055],[0.52,0.02],
@@ -986,10 +981,8 @@ function aadhaarBrush(x,dx,dy,dw,dh,s){
     x.fillStyle=colour;x.beginPath();
     let p=P(pts[0][0],pts[0][1]);x.moveTo(p[0],p[1]);
     for(let i=1;i<pts.length;i++){p=P(pts[i][0],pts[i][1]);x.lineTo(p[0],p[1]);}
-    // rounded blunt left end
     x.quadraticCurveTo(dx+0.012*dw,y0+0.50*h,dx+0.035*dw,y0+0.10*h);
     x.closePath();x.fill();
-    // two thin brush streaks trailing from the tapered end
     for(const [sy,tip,th] of [[0.36,1.0,0.12],[0.52,1.01,0.13]]){
       x.beginPath();
       let q=P(0.93,sy);x.moveTo(q[0],q[1]);
@@ -1004,6 +997,72 @@ function aadhaarBrush(x,dx,dy,dw,dh,s){
   band(dy,dh*0.46,"#f07d00");
   band(dy+dh*0.52,dh*0.46,"#00b065");
   x.restore();x.fillStyle="#0a0a0a";
+}
+function aadhaarExtractBrush(back){
+  // Extract the ACTUAL orange/green brush bands from the source e-Aadhaar
+  // back-card header (ref 1199x710: brush x225-837, y48-127; identical
+  // geometry on Telugu/Kannada samples) and reuse that exact silhouette.
+  // Header text inside the brush is cleaned out by filling each row's
+  // interior; bands are recoloured solid orange/green. Each band is
+  // normalised to the template width (source orange band is shorter than
+  // the green), preserving its own taper/streak shape. The back card is
+  // used for BOTH sides (some front cards have no logo / shifted header),
+  // so the shape is the same fixed shape every conversion and language.
+  try{
+    const F=(n)=>n/1199,G=(n)=>n/710;
+    const el=relCrop(back,F(200),G(38),F(660),G(100));
+    const w=el.width,h=el.height;
+    const d=el.getContext("2d").getImageData(0,0,w,h).data;
+    const cls=new Int8Array(w*h);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const k=(j*w+i)*4,r=d[k],g=d[k+1],b=d[k+2];
+      if(r>200&&g>90&&g<215&&b<200&&r>g+30)cls[j*w+i]=1;
+      else if(g>140&&r<215&&g>r+20)cls[j*w+i]=2;
+    }
+    const band=(code,colour)=>{
+      let x0=w,x1=-1,y0=h,y1=-1,n=0;
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(cls[j*w+i]===code){
+        n++;if(i<x0)x0=i;if(i>x1)x1=i;if(j<y0)y0=j;if(j>y1)y1=j;}
+      if(n<w*h*0.01||x1-x0<w*0.3||y1-y0<h*0.15)return null;
+      const bw=x1-x0+1,bh=y1-y0+1,rows=[];
+      for(let j=0;j<bh;j++){
+        let lo=-1,hi=-1;
+        for(let i=0;i<bw;i++)if(cls[(y0+j)*w+x0+i]===code){
+          if(lo<0)lo=i;hi=i;}
+        rows.push(lo<0?null:[lo,hi]);
+      }
+      for(let j=0;j<bh;j++)if(!rows[j]){ // row fully covered by text
+        for(let dd=1;dd<bh;dd++){
+          if(j-dd>=0&&rows[j-dd]){rows[j]=rows[j-dd];break;}
+          if(j+dd<bh&&rows[j+dd]){rows[j]=rows[j+dd];break;}
+        }
+      }
+      if(rows.some(r=>!r))return null;
+      const med=(arr,j)=>{const v=arr.slice(Math.max(0,j-1),j+2)
+        .sort((a,b)=>a-b);return v[Math.floor((v.length-1)/2)];};
+      const los=rows.map(r=>r[0]),his=rows.map(r=>r[1]);
+      const pad=Math.max(1,Math.round(w/400));
+      const c=document.createElement("canvas");c.width=bw;c.height=bh;
+      const cx=c.getContext("2d");
+      cx.fillStyle="#fff";cx.fillRect(0,0,bw,bh);
+      cx.fillStyle=colour;
+      for(let j=0;j<bh;j++){
+        const lo=Math.max(0,med(los,j)-pad),hi=Math.min(bw-1,med(his,j)+pad);
+        cx.fillRect(lo,j,hi-lo+1,1);
+      }
+      return c;
+    };
+    const orange=band(1,"#f07d00"),green=band(2,"#00b065");
+    return orange&&green?{orange,green}:null;
+  }catch(e){return null;}
+}
+function aadhaarBrush(x,dx,dy,dw,dh,s,back){
+  const bands=back?aadhaarExtractBrush(back):null;
+  if(!bands){aadhaarBrushSynthetic(x,dx,dy,dw,dh);return;}
+  // White parts are multiply-invisible over the gradient background.
+  pasteMultiply(x,bands.orange,dx,dy,dw,dh*0.46);
+  pasteMultiply(x,bands.green,dx,dy+dh*0.52,dw,dh*0.46);
+  x.fillStyle="#0a0a0a";
 }
 function aadhaarParse(items){
   // pdf.js splits text into sub-word fragments: group by line (y), sort by x,
@@ -1170,7 +1229,7 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   const emb=aadhaarEnhance(relCrop(back,F(52),G(38),F(70),G(100)));
   pasteMultiply(x,emb,92*s,20*s,126*s,180*s);
   pasteMultiply(x,emb,92*s,20*s,126*s,180*s);
-  aadhaarBrush(x,325*s,48*s,885*s,148*s,s);
+  aadhaarBrush(x,325*s,48*s,885*s,148*s,s,back);
   const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
   pasteMultiply(x,logo,1226*s,18*s,332*s,234*s);
   pasteMultiply(x,logo,1226*s,18*s,332*s,234*s);
@@ -1250,7 +1309,7 @@ function aadhaarTemplateBack(back,d,W,H){
   const emb=aadhaarEnhance(relCrop(back,F(52),G(38),F(70),G(100)));
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
   pasteMultiply(x,emb,92*s,22*s,126*s,180*s);
-  aadhaarBrush(x,315*s,45*s,960*s,135*s,s);
+  aadhaarBrush(x,315*s,45*s,960*s,135*s,s,back);
   const logo=aadhaarEnhance(relCrop(back,F(885),G(42),F(145),G(105)),true);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
   pasteMultiply(x,logo,1285*s,28*s,275*s,199*s);
