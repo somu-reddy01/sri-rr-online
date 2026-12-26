@@ -469,7 +469,9 @@ async function convertAll(){
 function extraControls(m){
   const inp='style="width:90%;padding:9px;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
   const num='style="width:70px;padding:8px;margin:3px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
-  if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet - 8 copies</option><option value="a4">A4 sheet - 8 copies</option><option value="single">Single passport photo</option></select>`;
+  if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet - 8 copies</option><option value="a4">A4 sheet - 8 copies</option><option value="single">Single passport photo</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option></select>`+
+    `<div style="font-size:12px;margin:2px">Background change works best with plain / single-colour background photo.</div>`;
   if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
@@ -505,10 +507,50 @@ function centerCropRatio(loaded,ratio){ // ratio = width/height
   if(w/h>ratio)w=Math.round(h*ratio);else h=Math.round(w/ratio);
   return cropCanvas(src,(src.width-w)/2,(src.height-h)/2,(src.width+w)/2,(src.height+h)/2);
 }
+
+// Passport background replace: flood-fill from image edges (plain backgrounds).
+// Only edge-connected pixels close to the border colour are replaced, so the
+// person in the centre is preserved. Original option never calls this.
+function passportReplaceBg(canvas,hex){
+  const w=canvas.width,h=canvas.height,x=canvas.getContext("2d");
+  const img=x.getImageData(0,0,w,h),d=img.data;
+  const tr=parseInt(hex.slice(1,3),16),tg=parseInt(hex.slice(3,5),16),tb=parseInt(hex.slice(5,7),16);
+  // Reference background colour = average of the four corners (5x5 each).
+  let br=0,bg=0,bb=0,n=0;
+  for(const [cx,cy] of [[0,0],[w-5,0],[0,h-5],[w-5,h-5]])
+    for(let j=0;j<5;j++)for(let i=0;i<5;i++){const p=((cy+j)*w+cx+i)*4;br+=d[p];bg+=d[p+1];bb+=d[p+2];n++;}
+  br/=n;bg/=n;bb/=n;
+  const distBg=p=>{const dr=d[p]-br,dg=d[p+1]-bg,db=d[p+2]-bb;return Math.sqrt(dr*dr+dg*dg+db*db);};
+  const mask=new Uint8Array(w*h),stack=[];
+  const seed=(sx,sy)=>{const s=sy*w+sx;if(!mask[s]&&distBg(s*4)<95){mask[s]=1;stack.push(s);}};
+  for(let i=0;i<w;i++){seed(i,0);seed(i,h-1);}
+  for(let j=0;j<h;j++){seed(0,j);seed(w-1,j);}
+  while(stack.length){
+    const s=stack.pop(),sx=s%w,sy=(s-sx)/w,sp=s*4;
+    const nb=[[sx+1,sy],[sx-1,sy],[sx,sy+1],[sx,sy-1]];
+    for(const [nx,ny] of nb){
+      if(nx<0||ny<0||nx>=w||ny>=h)continue;
+      const q=ny*w+nx;if(mask[q])continue;
+      const qp=q*4,dr=d[qp]-d[sp],dg=d[qp+1]-d[sp+1],db=d[qp+2]-d[sp+2];
+      // Grow through smooth background (small local step) that stays near border colour.
+      if(Math.sqrt(dr*dr+dg*dg+db*db)<30&&distBg(qp)<110){mask[q]=1;stack.push(q);}
+    }
+  }
+  for(let s=0;s<w*h;s++){
+    if(!mask[s])continue;
+    const p=s*4,sx=s%w,sy=(s-sx)/w;
+    // Feather pixels touching the person to avoid a hard halo.
+    const edge=(sx+1<w&&!mask[s+1])||(sx>0&&!mask[s-1])||(sy+1<h&&!mask[s+w])||(sy>0&&!mask[s-w]);
+    const a=edge?0.55:1;
+    d[p]=Math.round(d[p]*(1-a)+tr*a);d[p+1]=Math.round(d[p+1]*(1-a)+tg*a);d[p+2]=Math.round(d[p+2]*(1-a)+tb*a);
+  }
+  x.putImageData(img,0,0);return canvas;
+}
 async function convertPassport(){
   const files=[...queues.PASSPORT];
   if(!files.length){statusEl.textContent="Choose File first for Passport Photo";return false;}
   const sheet=$("opt-passport-sheet").value;
+  const bgEl=$("opt-passport-bg");const passportBg=bgEl?bgEl.value:"original";
   for(const file of files){
     statusEl.textContent="Making passport photo: "+file.name+" ...";
     const loaded=await loadImageFile(file);
@@ -517,6 +559,7 @@ async function convertPassport(){
       const one=document.createElement("canvas");one.width=413;one.height=531;
       const ox=one.getContext("2d");ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
       ox.drawImage(crop,0,0,413,531);
+      if(passportBg&&passportBg!=="original")passportReplaceBg(one,passportBg);
       await chargeOne("PASSPORT");
       const base=baseName(file.name);
       if(sheet==="single"){await downloadCanvas(one,base+"_passport.jpg");}
