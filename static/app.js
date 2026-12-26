@@ -798,37 +798,78 @@ function aadhaarEnhance(el,colour){
 function aadhaarTeluguAddrCrop(back){
   // Telugu address block height varies with address length (3-5 lines):
   // a fixed crop cuts the last line on long addresses. Scan the left
-  // column for dark-text row bands below the header; the Telugu block is
-  // the first block, ending at the larger blank gap before "Address:".
+  // column only (ref x42-620; QR starts ~670) for dark-text row bands
+  // below the header; the Telugu block is the first block, ending at the
+  // blank gap before English "Address:". The crop canvas keeps its fixed
+  // width (so drawn text scale is unchanged) but everything right of the
+  // detected Telugu text and below its last line is whited out: that
+  // removes stray marks seen on real cards - a vertical dashed/QR-edge
+  // strip left of the QR and dots from the tops of "Address:" letters.
   const F=(n)=>n/1199,G=(n)=>n/710;
-  const fallback=()=>relCrop(back,F(42),G(152),F(613),G(150));
+  const clean=(el,keepRightPx,keepBottomPx)=>{
+    const x=el.getContext("2d");x.fillStyle="#fff";
+    if(keepRightPx<el.width)x.fillRect(keepRightPx,0,el.width-keepRightPx,el.height);
+    if(keepBottomPx<el.height)x.fillRect(0,keepBottomPx,el.width,el.height-keepBottomPx);
+    x.fillRect(0,0,el.width,2);x.fillRect(0,0,2,el.height);
+    return el;
+  };
+  const fallback=()=>{
+    const el=relCrop(back,F(42),G(152),F(613),G(140));
+    return clean(el,el.width-Math.round(10*back.width/1199),
+      el.height-Math.round(6*back.height/710));
+  };
   try{
     const sx=back.width/1199,sy=back.height/710;
-    const x0=Math.round(42*sx),x1=Math.round(655*sx);
+    const x0=Math.round(42*sx),x1=Math.round(620*sx);
     const y0=Math.round(145*sy),y1=Math.round(450*sy);
-    const im=back.getContext("2d").getImageData(x0,y0,x1-x0,y1-y0),d=im.data;
-    const rowDark=new Array(y1-y0).fill(0);
-    for(let j=0;j<y1-y0;j++){
-      let n=0;
-      for(let i=0;i<x1-x0;i++){const k=(j*(x1-x0)+i)*4;
-        if(d[k]+d[k+1]+d[k+2]<620)n++;}
-      rowDark[j]=n;
-    }
-    const minDark=Math.max(2,3*sx),mergeGap=16*sy;
+    const W=x1-x0,H=y1-y0;
+    const im=back.getContext("2d").getImageData(x0,y0,W,H),d=im.data;
+    const dark=(i,j)=>{const k=(j*W+i)*4;return d[k]+d[k+1]+d[k+2]<620;};
+    // Row scan uses only the left part of the column (ref x42-402, where
+    // every Telugu line starts): a vertical strip further right must not
+    // bridge the blank gap and pull the English block into the crop.
+    const rowW=Math.min(W,Math.round(360*sx));
+    const rowDark=new Array(H).fill(0);
+    for(let j=0;j<H;j++){let n=0;for(let i=0;i<rowW;i++)if(dark(i,j))n++;rowDark[j]=n;}
+    const minDark=Math.max(2,3*sx),mergeGap=12*sy;
     let top=-1,bottom=-1,gap=0;
-    for(let j=0;j<rowDark.length;j++){
-      if(rowDark[j]>minDark){
-        if(top<0)top=j;
-        bottom=j;gap=0;
-      }else if(top>=0){
-        gap++;
-        if(gap>mergeGap)break; // blank gap before English "Address:"
-      }
+    for(let j=0;j<H;j++){
+      if(rowDark[j]>minDark){if(top<0)top=j;bottom=j;gap=0;}
+      else if(top>=0){gap++;
+        // Once the block is label+2 lines tall, a smaller blank gap ends
+        // it, so dots / "Address:" tops below cannot bridge into the crop.
+        if(gap>mergeGap||(gap>6*sy&&bottom-top>85*sy))break;}
     }
     if(top<0)return fallback();
     const topRef=145+top/sy,botRef=145+bottom/sy,hRef=botRef-topRef;
     if(hRef<50||hRef>240)return fallback();
-    return relCrop(back,F(42),G(Math.max(148,topRef-6)),F(613),G(hRef+14));
+    // Column bands within the Telugu rows: merge bands across normal word
+    // gaps, but stop before an isolated narrow vertical strip (QR edge /
+    // dashed line) separated from the text by a wide blank gap.
+    const colDark=new Array(W).fill(0);
+    for(let i=0;i<W;i++){let n=0;for(let j=top;j<=bottom;j++)if(dark(i,j))n++;colDark[i]=n;}
+    const minCol=Math.max(2,2*sy),bands=[];let bs=-1;
+    for(let i=0;i<W;i++){
+      if(colDark[i]>minCol&&bs<0)bs=i;
+      if(colDark[i]<=minCol&&bs>=0){bands.push([bs,i-1]);bs=-1;}
+    }
+    if(bs>=0)bands.push([bs,W-1]);
+    let rightPx=W;
+    if(bands.length){
+      let end=bands[0][1];
+      for(let b=1;b<bands.length;b++){
+        const gapPx=bands[b][0]-end-1,bandW=bands[b][1]-bands[b][0]+1;
+        if(gapPx>20*sx&&bandW<22*sx)break; // isolated strip: exclude it
+        end=bands[b][1];
+      }
+      rightPx=Math.min(W,end+Math.round(10*sx));
+    }
+    const cropTop=Math.max(148,topRef-4);
+    const el=relCrop(back,F(42),G(cropTop),F(613),G(botRef-cropTop+8));
+    // White out right of detected text and below last Telugu line (+3 ref).
+    const keepRight=rightPx; // same origin/scale as scan; crop is wider
+    const keepBottom=Math.round((botRef+3-cropTop)*sy);
+    return clean(el,keepRight,keepBottom);
   }catch(e){return fallback();}
 }
 function drawFitText(x,text,px,py,targetW,font,fill){
