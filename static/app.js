@@ -1288,17 +1288,19 @@ async function convertAadhaar(){
     }
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=641,cx=(2480-cw)/2;
+    // Front/back side by side at PVC size with clear white gap for print/cut.
+    const cw=1011,ch=641,gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
-    ax.drawImage(frontCard,cx,300,cw,ch);
-    ax.drawImage(backCard,cx,300+ch+120,cw,ch);
+    ax.drawImage(frontCard,cx,cy,cw,ch);
+    ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
     ax.strokeStyle="#999";ax.lineWidth=2;
-    ax.strokeRect(cx,300,cw,ch);ax.strokeRect(cx,300+ch+120,cw,ch);
+    ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
     // Side-by-side merged image (front+back) every conversion, primary output.
     const merged=document.createElement("canvas");
-    merged.width=W*2;merged.height=H;
-    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,W*2,H);
-    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W,0);
+    const gapSide=Math.max(40,Math.round(W*0.04)); // white space between front/back
+    merged.width=W*2+gapSide;merged.height=H;
+    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
+    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
     const mergedBlob=await canvasJpegBlob(merged,JQ);
     const frontBlob=await canvasJpegBlob(frontCard,JQ);
     const backBlob=await canvasJpegBlob(backCard,JQ);
