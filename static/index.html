@@ -156,16 +156,74 @@ a{color:#ffd166!important}
 
 /* ROYAL PREMIUM SMART XEROX BANNER */
 .banner{padding:0;background:#000}
-.banner-top{display:block;max-width:1240px;margin:auto;padding:10px 14px 0}
-.royal-banner{display:block;width:min(980px,100%);height:auto;margin:auto;border:2px solid #c9a227;border-radius:16px;box-shadow:0 8px 30px rgba(255,193,7,.35);background:#000}
-.brand-strip{display:flex;align-items:center;justify-content:center;gap:10px 26px;flex-wrap:wrap;text-align:center;padding:10px 8px 14px}
+.banner-top{display:block;max-width:1240px;margin:auto;padding:6px 14px 0}
+.royal-banner{display:block;width:min(560px,92%);height:auto;margin:auto;border:2px solid #c9a227;border-radius:12px;box-shadow:0 5px 18px rgba(255,193,7,.30);background:#000}
+.brand-strip{display:flex;align-items:center;justify-content:center;gap:4px 18px;flex-wrap:wrap;text-align:center;padding:6px 8px 8px}
 .brand-strip .product-line,.brand-strip .contact-line,.brand-strip .brand-caption{margin:0}
 .brand-strip .banner-phone{margin:0;text-align:center;font-size:21px}
 .brand-strip .banner-phone small{display:inline;margin-left:7px;font-size:13px}
-.royal-login-banner{display:block;width:100%;height:auto;border:2px solid #c9a227;border-radius:14px;box-shadow:0 8px 26px rgba(255,193,7,.30);background:#000;margin-bottom:12px}
+.royal-login-banner{display:block;width:min(360px,100%);height:auto;margin:0 auto 8px;border:2px solid #c9a227;border-radius:12px;box-shadow:0 5px 18px rgba(255,193,7,.28);background:#000}
 #loginBox{max-width:520px}
 @media(max-width:760px){.banner-top{padding:8px 8px 0}.royal-banner{border-radius:12px}.brand-strip{gap:5px 14px;padding:9px 6px 12px}.brand-strip .product-line,.brand-strip .contact-line{font-size:14px}.brand-strip .brand-caption{font-size:15px;width:100%}.brand-strip .banner-phone{font-size:18px}}
-</style></head><body>
+
+/* SMALL LEFT-CORNER BRANDING + LIGHT/DARK MODE */
+.banner-top{display:flex!important;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 14px}
+.royal-banner{width:4cm!important;height:2cm!important;object-fit:contain;object-position:left center;margin:0!important;flex:0 0 auto;border-radius:8px}
+.brand-strip{flex:1 1 320px;justify-content:flex-start!important;text-align:left!important;padding:2px 0!important}
+.royal-login-banner{width:4cm!important;height:2cm!important;object-fit:contain;object-position:left center;margin:0 0 8px!important;border-radius:8px}
+.theme-toggle{margin-left:auto;flex:0 0 auto;border:2px solid #c9a227;background:#000;color:#ffd166;font-size:15px;font-weight:900;padding:10px 16px;border-radius:24px;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.theme-toggle:hover{filter:brightness(1.15)}
+@media(max-width:760px){.banner-top{padding:8px}.brand-strip{flex-basis:200px}.theme-toggle{margin-left:0;padding:8px 12px;font-size:14px}}
+/* LIGHT MODE — bright colours, readable text (dark mode above unchanged) */
+html[data-theme="light"] body{background:linear-gradient(180deg,#fff8e1,#e3f2fd)!important;color:#172033!important}
+html[data-theme="light"] .banner{background:linear-gradient(90deg,#fff3c4,#ffffff 55%,#dbeafe)!important;border-bottom:3px solid #f59e0b}
+html[data-theme="light"] .royal-banner,html[data-theme="light"] .royal-login-banner{border-color:#f59e0b;box-shadow:0 4px 14px rgba(245,158,11,.35)}
+html[data-theme="light"] .product-line,html[data-theme="light"] .login-caption,html[data-theme="light"] .brand-caption{color:#172033!important}
+html[data-theme="light"] .product-line b{color:#b45309}
+html[data-theme="light"] .contact-line{color:#c2410c}
+html[data-theme="light"] .brand-caption .gold,html[data-theme="light"] .login-caption .gold,html[data-theme="light"] .retailer-hero .hero-caption .gold{color:#d97706}
+html[data-theme="light"] .banner-phone{color:#047857!important}
+html[data-theme="light"] .banner-phone small{color:#334155}
+html[data-theme="light"] .theme-toggle{background:#fff;color:#92400e;border-color:#f59e0b}
+html[data-theme="light"] .card,html[data-theme="light"] .topbar,html[data-theme="light"] .stat,html[data-theme="light"] .cat-card,html[data-theme="light"] .svc{background:#ffffff!important;border-color:#bfdbfe;color:#172033!important;box-shadow:0 4px 18px rgba(37,99,235,.14)}
+html[data-theme="light"] h1,html[data-theme="light"] h2,html[data-theme="light"] h3,html[data-theme="light"] h4,html[data-theme="light"] .cat-title,html[data-theme="light"] .svc-head h2,html[data-theme="light"] .svc h3,html[data-theme="light"] .cat-card h3,html[data-theme="light"] .stat .num,html[data-theme="light"] #s{color:#1d4ed8!important}
+html[data-theme="light"] .small,html[data-theme="light"] .stat .lbl,html[data-theme="light"] .file-list,html[data-theme="light"] .cat-card .small,html[data-theme="light"] .svc .small{color:#475569!important}
+html[data-theme="light"] .sidebar{background:linear-gradient(180deg,#2563eb,#0891b2)!important;border-right:none}
+html[data-theme="light"] .sidebar h4{color:#fef08a!important}
+html[data-theme="light"] .nav-btn{color:#ffffff!important}
+html[data-theme="light"] .nav-btn:hover{background:rgba(255,255,255,.22)}
+html[data-theme="light"] .nav-btn.active{background:#facc15!important;color:#172033!important}
+html[data-theme="light"] .btn{background:linear-gradient(90deg,#2563eb,#0891b2);color:#fff}
+html[data-theme="light"] .convert,html[data-theme="light"] .convert-all{background:linear-gradient(90deg,#16a34a,#059669);color:#fff}
+html[data-theme="light"] .choose{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
+html[data-theme="light"] .add{background:#ffedd5;color:#9a3412;border-color:#fdba74}
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#fff!important;color:#172033!important;border-color:#93c5fd}
+html[data-theme="light"] input::placeholder{color:#64748b!important}
+html[data-theme="light"] .pw-toggle,html[data-theme="light"] .back-btn,html[data-theme="light"] #hamburger{background:#2563eb;color:#fff}
+html[data-theme="light"] .note-bar{background:#fef9c3;border-color:#facc15}
+html[data-theme="light"] .note-track{color:#854d0e!important}
+html[data-theme="light"] .pts-badge{background:#172033;border-color:#f59e0b;color:#fff}
+html[data-theme="light"] .who-label{color:#172033}
+html[data-theme="light"] .role-badge{background:#fff;color:#b45309!important;border-color:#f59e0b}
+html[data-theme="light"] .retailer-hero{background:linear-gradient(90deg,#fef3c7,#dbeafe);border-color:#f59e0b;box-shadow:0 6px 22px rgba(245,158,11,.25)}
+html[data-theme="light"] .retailer-hero .hero-name{color:#1d4ed8!important}
+html[data-theme="light"] .retailer-hero .hero-caption{color:#172033}
+html[data-theme="light"] .cat-card{border-top-color:#2563eb}
+html[data-theme="light"] .cat-card:nth-child(3n){border-top-color:#f97316}
+html[data-theme="light"] .cat-card:nth-child(3n+1){border-top-color:#16a34a}
+html[data-theme="light"] .cat-card .price{background:#dcfce7;color:#15803d}
+html[data-theme="light"] .stat{border-top-color:#2563eb}
+html[data-theme="light"] table{background:#fff;color:#172033!important}
+html[data-theme="light"] th{background:#2563eb;color:#fff!important}
+html[data-theme="light"] td,html[data-theme="light"] th{border-color:#bfdbfe}
+html[data-theme="light"] a{color:#1d4ed8!important}
+html[data-theme="light"] .brand-footer{background:#fff7ed;color:#172033;border-top-color:#f59e0b}
+html[data-theme="light"] .brand-footer .title{color:#172033!important}
+html[data-theme="light"] .brand-footer .title .gold{color:#d97706}
+</style><script>(function(){try{var t=localStorage.getItem('sx-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();
+function sxApplyTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('sx-theme',t);}catch(e){}var b=document.getElementById('themeToggle');if(b){b.textContent=t==='light'?'🌙 Dark Mode':'☀️ Light Mode';b.setAttribute('aria-pressed',t==='light'?'true':'false');}}
+function toggleTheme(){sxApplyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
+document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.documentElement.getAttribute('data-theme')==='light'?'light':'dark');});</script></head><body>
 <div class="banner">
   <div class="banner-top">
     <img class="royal-banner" src="/static/banner-royal.jpg?v=1" alt="SMART XEROX — ALL PVC MAKER">
@@ -175,6 +233,7 @@ a{color:#ffd166!important}
       <div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div>
       <div class="banner-phone">8886788800<small>WhatsApp Only</small></div>
     </div>
+    <button type="button" id="themeToggle" class="theme-toggle" aria-pressed="false" onclick="toggleTheme()">☀️ Light Mode</button>
   </div>
 </div>
 
@@ -302,5 +361,5 @@ a{color:#ffd166!important}
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261228adminqr"></script>
+<script src="/static/app.js?v=20261228lightdark"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>
