@@ -108,11 +108,18 @@ async function api(path,body){
 }
 function showPoints(p){$("pts").textContent=p;if($("statPoints"))$("statPoints").textContent=p;
   $("low").style.display=(me&&me.role==="retailer"&&p<=10)?"block":"none";}
-async function login(){
+let loginInProgress=false;
+async function login(explicit){
+  if(explicit!==true||loginInProgress)return; // typing/autofill never logs in; only Login click or Enter
+  loginInProgress=true;
   try{const d=await api("/api/login",{username:$("username").value.trim(),password:$("password").value});
     me=d.user;enterApp();
   }catch(e){$("loginError").textContent=e.message;}
+  finally{loginInProgress=false;}
 }
+["username","password"].forEach(id=>{const el=$(id);if(el)el.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();login(true);}
+});});
 async function logout(){await api("/api/logout",{}).catch(()=>{});location.reload();}
 function enterApp(){
   $("loginBox").style.display="none";$("appBox").style.display="block";
@@ -2279,5 +2286,4 @@ function calcAge(){
   return true;
 }
 
-// restore session
-api("/api/me").then(d=>{me=d.user;enterApp();}).catch(()=>{});
+// No automatic session restore: login page stays until user clicks Login or presses Enter.
