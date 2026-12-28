@@ -1,4 +1,4 @@
-const MODES=[["DL","Convert DL"],["RCAUTO","RC Auto Detect"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],
+const MODES=[["CARDPHOTO","Image to Print"],["DL","Convert DL"],["RCAUTO","RC Auto Detect"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],["PMJAY","PM-JAY Card"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
@@ -8,9 +8,10 @@ IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
-AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
+AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",CARDPHOTO:"WhatsApp card photo front+back auto crop, print ready • 1 point",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
 PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
+MODE_HINTS.PMJAY="PM-JAY / Ayushman Card PDF front/back side-by-side • 1 point / PDF";
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
 const queues={};MODES.forEach(([m])=>queues[m]=[]);
 let me=null,pendingMode="DL",pendingReplace=true,busy=false;
@@ -18,6 +19,7 @@ const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
 
 const CATEGORIES=[
+{key:"imagetoprint",icon:"🖨️",name:"Image to Print",desc:"WhatsApp card photo front/back auto crop — print ready",price:"1 Point",modes:["CARDPHOTO"]},
 {key:"aadhaar",icon:"🆔",name:"Aadhaar",desc:"Aadhaar PVC Card",price:"1 Point",modes:["AADHAAR"]},
 {key:"dl",icon:"🪪",name:"DL",desc:"Driving Licence",price:"1 Point",modes:["DL"]},
 {key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — Auto Detect + 4 types",price:"1 Point",modes:["RCAUTO","RC","RC2","RC3","RC4"]},
@@ -27,18 +29,20 @@ const CATEGORIES=[
 {key:"senior",icon:"👴",name:"Senior Citizen",desc:"Senior Citizen Card",price:"1 Point",modes:["SENIOR"]},
 {key:"cghs",icon:"🩺",name:"CGHS",desc:"CGHS Card",price:"1 Point",modes:["CGHS"]},
 {key:"ehs",icon:"🏥",name:"EHS",desc:"EHS / Family Health Card",price:"1 Point",modes:["EHS"]},
+{key:"pmjay",icon:"🏥",name:"PM-JAY",desc:"PM-JAY / Ayushman Card",price:"1 Point",modes:["PMJAY"]},
 {key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",
+const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",CARDPHOTO:"🖨️",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
+MODE_ICONS.PMJAY="🏥";
 function convertLabel(m){const l=MODE_LABELS[m];return l.startsWith("Convert ")?l:"Convert "+l.replace(/^Generate /,"");}
 function svcCard(m){
  return `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
- ((m==="QR"||m==="AGE")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
+ ((m==="QR"||m==="AGE"||m==="CARDPHOTO")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
  `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
  `<button class="convert" onclick="convertOne('${m}')">${convertLabel(m)}</button>`+
@@ -470,6 +474,8 @@ async function convertMode(mode){
   if(mode==="SENIOR")return convertSenior();
   if(mode==="CGHS")return convertCghs();
   if(mode==="EHS")return convertEhs();
+  if(mode==="PMJAY")return convertPmjay();
+  if(mode==="CARDPHOTO")return convertCardPhoto();
   if(mode==="RCAUTO")return convertRcAuto();
   if(mode==="QR")return convertQr();
   if(mode==="AGE")return calcAge();
@@ -609,9 +615,9 @@ async function convertOne(mode){
 }
 async function convertAll(){
   if(busy)return;
-  if(!MODES.some(([m])=>queues[m].length)){statusEl.textContent="Choose File first";alert("Choose File first");return;}
+  if(!MODES.some(([m])=>queues[m].length)&&!((cardPhoto.front&&cardPhoto.back)||cardPhoto.single)){statusEl.textContent="Choose File first";alert("Choose File first");return;}
   busy=true;
-  try{for(const [m] of MODES){if(queues[m].length)await convertMode(m);}statusEl.textContent="Done! All conversions";}
+  try{for(const [m] of MODES){if(queues[m].length)await convertMode(m);}if((cardPhoto.front&&cardPhoto.back)||cardPhoto.single)await convertCardPhoto();statusEl.textContent="Done! All conversions";}
   catch(e){console.error(e);statusEl.textContent=friendlyError(e);if(e.status===402)alert(e.message);}
   busy=false;
 }
@@ -648,6 +654,15 @@ function extraControls(m){
     `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
   if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
+  if(m==="CARDPHOTO")return `<label style="font-size:14px;font-weight:bold">Mode</label>`+
+    `<select id="opt-cardphoto-mode" ${inp} onchange="cardPhotoModeChange()"><option value="frontback" selected>Front + Back</option><option value="single">Single Image (A4 Full Page)</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">AI Detection / Enhance (Built-in Offline AI)</label>`+
+    `<select id="opt-cardphoto-ai" ${inp}><option value="on" selected>AI On — Offline, internet avasaram ledu</option><option value="off">AI Off (Normal detection)</option></select>`+
+    `<div id="cardphoto-frontback"><button type="button" class="choose" onclick="pickCardPhoto('front')">Upload Front Photo</button>`+
+    `<button type="button" class="add" onclick="pickCardPhoto('back')">Upload Back Photo</button></div>`+
+    `<div id="cardphoto-single-wrap" style="display:none"><button type="button" class="choose" onclick="pickCardPhoto('single')">Upload Single Image</button></div>`+
+    `<div id="cardphoto-front"></div><div id="cardphoto-back"></div><div id="cardphoto-single"></div>`+
+    `<div style="font-size:12px;margin:2px">Any card photo: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, drag chestunte magnifier vastundi. Rotate Left/Right + fine angle slider kuda undi. Single Image: A4 page full ga print vastundi. AI built-in offline — internet lekunda work avuthundi.</div>`;
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
   return "";
@@ -2235,6 +2250,1036 @@ async function convertEhs(){
     queues.EHS=queues.EHS.filter(x=>x!==file);renderLists();
   }
   return true;
+}
+
+function pmjayPlace(src,W,H){
+  const out=document.createElement("canvas");out.width=W;out.height=H;
+  const ctx=out.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,W,H);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.filter="brightness(1.01) contrast(1.04) saturate(1.05)";
+  ctx.drawImage(src,0,0,W,H);ctx.filter="none";
+  // mild unsharp mask: text/QR clarity, no halos, colours not washed
+  const img=ctx.getImageData(0,0,W,H),d=img.data,copy=new Uint8ClampedArray(d),amt=0.25;
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=(y*W+x)*4;
+    for(let k=0;k<3;k++){const blur=(copy[i-W*4+k]+copy[i+W*4+k]+copy[i-4+k]+copy[i+4+k])/4;
+      d[i+k]=copy[i+k]+(copy[i+k]-blur)*amt;}}
+  ctx.putImageData(img,0,0);return out;
+}
+function pmjayPairFromPage(c){
+  // PM-JAY (Ayushman / Dr. NTR Vaidya Seva) sample PDF: 1 landscape page,
+  // front card left, back card right, "Card Generated on" date above back.
+  // Auto-detect the two card blocks (largest column runs, tallest row run
+  // per side so the generated-date line is excluded), crop tight, align
+  // both to the same size, back enlarged to fill. Fallback = fractions
+  // measured from the sample PDF.
+  const w=c.width,h=c.height;
+  const ds=Math.max(1,Math.ceil(w/1600));
+  const dc=document.createElement("canvas");
+  dc.width=Math.ceil(w/ds);dc.height=Math.ceil(h/ds);
+  const dctx=dc.getContext("2d");dctx.fillStyle="white";dctx.fillRect(0,0,dc.width,dc.height);
+  dctx.drawImage(c,0,0,dc.width,dc.height);
+  const dw=dc.width,dh=dc.height,d=dctx.getImageData(0,0,dw,dh).data;
+  const mask=new Uint8Array(dw*dh);
+  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){const i=(y*dw+x)*4;
+    const mn=Math.min(d[i],d[i+1],d[i+2]),mx=Math.max(d[i],d[i+1],d[i+2]);
+    if(mn<242||mx-mn>20)mask[y*dw+x]=1;}
+  function runsFrom(has,minLen,mergeGap){
+    const runs=[];let s=-1;
+    for(let i=0;i<has.length;i++){
+      if(has[i]&&s<0)s=i;
+      if(!has[i]&&s>=0){runs.push([s,i-1]);s=-1;}}
+    if(s>=0)runs.push([s,has.length-1]);
+    const merged=[];
+    for(const r of runs){
+      if(merged.length&&r[0]-merged[merged.length-1][1]<=mergeGap)merged[merged.length-1][1]=r[1];
+      else merged.push([r[0],r[1]]);}
+    return merged.filter(r=>r[1]-r[0]+1>=minLen);
+  }
+  const colCount=new Int32Array(dw);
+  for(let y=0;y<dh;y++)for(let x=0;x<dw;x++)if(mask[y*dw+x])colCount[x]++;
+  const colHas=Array.from(colCount,v=>v>dh*0.015?1:0);
+  const colRuns=runsFrom(colHas,dw*0.15,dw*0.03).slice(0,2);
+  let boxes=null;
+  if(colRuns.length===2){
+    boxes=[];
+    for(const [x1,x2] of colRuns){
+      const rowCount=new Int32Array(dh);
+      for(let y=0;y<dh;y++)for(let x=x1;x<=x2;x++)if(mask[y*dw+x])rowCount[y]++;
+      const rowHas=Array.from(rowCount,v=>v>(x2-x1)*0.008?1:0);
+      const rowRuns=runsFrom(rowHas,dh*0.15,dh*0.04);
+      if(!rowRuns.length){boxes=null;break;}
+      rowRuns.sort((a,b)=>(b[1]-b[0])-(a[1]-a[0])); // tallest = card, excludes date line
+      boxes.push([x1,rowRuns[0][0],x2,rowRuns[0][1]]);
+    }
+  }
+  let fx1,fy1,fx2,fy2,bx1,by1,bx2,by2;
+  const aspectOK=b=>{const a=(b[2]-b[0])/(b[3]-b[1]);return a>1.45&&a<2.45;};
+  if(boxes&&aspectOK(boxes[0])&&aspectOK(boxes[1])){
+    const pad=Math.max(2,Math.round(w*0.0008));
+    fx1=Math.max(0,boxes[0][0]*ds-pad);fy1=Math.max(0,boxes[0][1]*ds-pad);
+    fx2=Math.min(w,(boxes[0][2]+1)*ds+pad);fy2=Math.min(h,(boxes[0][3]+1)*ds+pad);
+    bx1=Math.max(0,boxes[1][0]*ds-pad);by1=Math.max(0,boxes[1][1]*ds-pad);
+    bx2=Math.min(w,(boxes[1][2]+1)*ds+pad);by2=Math.min(h,(boxes[1][3]+1)*ds+pad);
+  }else{ // fallback: fractions measured from the sample PDF
+    fx1=w*0.1225;fx2=w*0.4840;fy1=h*0.3140;fy2=h*0.8300;
+    bx1=w*0.5370;bx2=w*0.8810;by1=h*0.3140;by2=h*0.8070;
+  }
+  // Trim thin white frame at top/bottom (0.5% each, inside colour bars,
+  // no letters cut), then enlarge top-to-bottom to full PVC card ratio.
+  const fTrim=(fy2-fy1)*0.005,bTrim=(by2-by1)*0.005;
+  fy1+=fTrim;fy2-=fTrim;by1+=bTrim;by2-=bTrim;
+  const frontSrc=cropCanvas(c,fx1,fy1,fx2,fy2);
+  const backSrc=cropCanvas(c,bx1,by1,bx2,by2);
+  const W=1600,H=1008; // PVC card ratio, top/bottom enlarged, both aligned
+  return {frontCard:pmjayPlace(frontSrc,W,H),backCard:pmjayPlace(backSrc,W,H),W,H};
+}
+async function convertPmjay(){
+  const files=[...queues.PMJAY];
+  if(!files.length){statusEl.textContent="Choose File first for PM-JAY Card";return false;}
+  for(const file of files){
+    statusEl.textContent="Converting PM-JAY Card: "+file.name+" ...";
+    const data=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
+    let frontCard,backCard,W,H;
+    if(pdf.numPages>=2){ // front page 1, back page 2 variant
+      let frontSrc=trimWhite(await renderPage(pdf,1,10),0);
+      let backSrc=trimWhite(await renderPage(pdf,2,10),0);
+      frontSrc=cropCanvas(frontSrc,0,frontSrc.height*0.005,frontSrc.width,frontSrc.height*0.995);
+      backSrc=cropCanvas(backSrc,0,backSrc.height*0.005,backSrc.width,backSrc.height*0.995);
+      W=1600;H=1008; // PVC card ratio, top/bottom enlarged, both aligned
+      frontCard=pmjayPlace(frontSrc,W,H);backCard=pmjayPlace(backSrc,W,H);
+    }else{ // sample layout: front left, back right on one landscape page
+      const page=await pdf.getPage(1),vp=page.getViewport({scale:8});
+      const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      const cctx=c.getContext("2d");cctx.fillStyle="white";cctx.fillRect(0,0,c.width,c.height);
+      await page.render({canvasContext:cctx,viewport:vp}).promise;
+      ({frontCard,backCard,W,H}=pmjayPairFromPage(c));
+    }
+    const gapSide=64;
+    const merged=document.createElement("canvas");
+    merged.width=W*2+gapSide;merged.height=H;
+    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
+    mx.imageSmoothingEnabled=true;mx.imageSmoothingQuality="high";
+    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
+    const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+    const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+    const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    ax.drawImage(frontCard,cx,cy,cw,ch);
+    ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
+    ax.strokeStyle="#999";ax.lineWidth=2;
+    ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
+    const mergedBlob=await canvasJpegBlob(merged,0.98);
+    const frontBlob=await canvasJpegBlob(frontCard,0.98);
+    const backBlob=await canvasJpegBlob(backCard,0.98);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+    await chargeOne("PMJAY"); // 1 point per PDF, after successful generation
+    const base=baseName(file.name);
+    await downloadBlob(mergedBlob,base+"_pmjay_side_by_side.jpg");
+    await downloadBlob(frontBlob,base+"_pmjay_front.jpg");
+    await downloadBlob(backBlob,base+"_pmjay_back.jpg");
+    await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_pmjay_A4.pdf");
+    statusEl.textContent=file.name+": PM-JAY Card Side-by-Side/Front/Back/A4 Done!";
+    if(pdf.destroy)await pdf.destroy();
+    queues.PMJAY=queues.PMJAY.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+// ---- Image to Print (28 Dec 2026): customer WhatsApp card photos ----
+// Any card type: upload front photo + back photo separately, card corners
+// auto-detected (tilted / hand / background ok), perspective aligned to
+// card size, print-enhanced. Corners can be dragged in the preview if the
+// auto crop is off. Output front/back JPG + side-by-side JPG + A4 PDF.
+const cardPhoto={front:null,back:null,single:null};
+function cardPhotoModeChange(){const m=$("opt-cardphoto-mode");const single=m&&m.value==="single";const fb=$("cardphoto-frontback"),sw=$("cardphoto-single-wrap");if(fb)fb.style.display=single?"none":"";if(sw)sw.style.display=single?"":"none";}
+// Built-in Offline AI detection/enhance (28 Dec 2026): NO CDN, NO internet.
+// Detection = smart card detector + edge-contour second opinion when the
+// main detector falls back to a full-frame quad. Enhance = pure-JS CLAHE
+// local contrast. Everything below is embedded in this file, so the
+// offline HTML works fully without internet.
+function cpAiEnhanceOffline(canvas){
+  // CLAHE (contrast-limited adaptive histogram equalisation) on luminance,
+  // 8x6 tiles, bilinear-blended LUTs, applied as a ratio to RGB so colours
+  // stay natural. Pure JS CLAHE, embedded offline.
+  try{
+    const W=canvas.width,H=canvas.height,N=W*H;
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    const img=ctx.getImageData(0,0,W,H),od=img.data;
+    const lum=new Float32Array(N);
+    for(let i=0,p=0;i<N;i++,p+=4)lum[i]=0.299*od[p]+0.587*od[p+1]+0.114*od[p+2];
+    const TX=8,TY=6,tw=W/TX,th=H/TY,luts=[];
+    for(let ty=0;ty<TY;ty++){luts.push([]);
+      for(let tx=0;tx<TX;tx++){
+        const hist=new Float64Array(256);let cnt=0;
+        const y1=Math.min(H,Math.round((ty+1)*th)),x1=Math.min(W,Math.round((tx+1)*tw));
+        for(let y=Math.round(ty*th);y<y1;y++)for(let x=Math.round(tx*tw);x<x1;x++){
+          hist[Math.max(0,Math.min(255,Math.round(lum[y*W+x])))]++;cnt++;
+        }
+        const clip=Math.max(1,cnt*2.5/256);let excess=0;
+        for(let v=0;v<256;v++)if(hist[v]>clip){excess+=hist[v]-clip;hist[v]=clip;}
+        const add=excess/256,lut=new Float32Array(256);let acc=0;
+        for(let v=0;v<256;v++){acc+=hist[v]+add;lut[v]=255*acc/Math.max(cnt,1);}
+        luts[ty].push(lut);
+      }}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const i=y*W+x,p=i*4,v=Math.max(0,Math.min(255,Math.round(lum[i])));
+      const fx=Math.min(TX-1,Math.max(0,x/tw-0.5)),fy=Math.min(TY-1,Math.max(0,y/th-0.5));
+      const x0=Math.floor(fx),y0=Math.floor(fy);
+      const x1=Math.min(TX-1,x0+1),y1=Math.min(TY-1,y0+1),txr=fx-x0,tyr=fy-y0;
+      const eq=(luts[y0][x0][v]*(1-txr)+luts[y0][x1][v]*txr)*(1-tyr)+
+               (luts[y1][x0][v]*(1-txr)+luts[y1][x1][v]*txr)*tyr;
+      const target=lum[i]+(eq-lum[i])*0.62;      // blend, protect photo/QR
+      const ratio=Math.min(1.45,Math.max(0.68,target/Math.max(lum[i],8)));
+      od[p]*=ratio;od[p+1]*=ratio;od[p+2]*=ratio;
+    }
+    const out=document.createElement("canvas");out.width=W;out.height=H;
+    out.getContext("2d").putImageData(img,0,0);
+    return out;
+  }catch(e){return canvas;}
+}
+function cpEdgeQuadOffline(canvas){
+  // Edge-contour quad: strong-gradient pixels -> dilate -> components ->
+  // convex hull extremes. Second opinion for photos where mask detection
+  // cannot separate card from background. Pure JS, offline.
+  try{
+    const w=canvas.width,h=canvas.height;
+    const d=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+    const lum=new Float32Array(w*h),grad=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++)lum[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;
+    const hist=new Float64Array(256);
+    for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+      const i=y*w+x;
+      grad[i]=Math.abs(lum[i+2]-lum[i-2])+Math.abs(lum[i+2*w]-lum[i-2*w]);
+      hist[Math.min(255,Math.round(grad[i]))]++;
+    }
+    let acc=0,thr=42;const total=(w-4)*(h-4);
+    for(let v=0;v<256;v++){acc+=hist[v];if(acc>=total*0.92){thr=Math.max(26,v);break;}}
+    const maskF=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++)maskF[i]=grad[i]>=thr?1:0;
+    const dil=cpBoxBlur(maskF,w,h,3),mask=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++)mask[i]=dil[i]>0.06?1:0;
+    const comps=cpComponents(mask,w,h,Math.max(60,w*h*0.002));
+    for(const comp of comps.slice(0,6)){
+      const pts=[];
+      const step=Math.max(1,Math.floor(comp.length/900));
+      for(let k=0;k<comp.length;k+=step)pts.push({x:comp[k]%w,y:(comp[k]/w)|0});
+      const hull=cpHull(pts);
+      if(hull.length<4)continue;
+      const q=cpOrderQuad(hull);
+      let a2=0;for(let i2=0;i2<4;i2++){const a=q[i2],b=q[(i2+1)%4];a2+=a.x*b.y-b.x*a.y;}
+      const area=Math.abs(a2)/2;
+      const qw=(Math.hypot(q[1].x-q[0].x,q[1].y-q[0].y)+Math.hypot(q[2].x-q[3].x,q[2].y-q[3].y))/2;
+      const qh=(Math.hypot(q[3].x-q[0].x,q[3].y-q[0].y)+Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y))/2;
+      const asp=qh>0?qw/qh:0;
+      if(area>w*h*0.05&&area<w*h*0.97&&asp>=1.15&&asp<=2.6)
+        return q.map(p=>({x:p.x/w,y:p.y/h}));
+    }
+    return null;
+  }catch(e){return null;}
+}
+function cpAiDetectOffline(canvas){
+  const quad=detectCardQuad(canvas);
+  const fallback=quad&&quad.every(p=>
+    (Math.abs(p.x-0.04)<0.011||Math.abs(p.x-0.96)<0.011)&&
+    (Math.abs(p.y-0.04)<0.011||Math.abs(p.y-0.96)<0.011));
+  if(!fallback)return quad;
+  return cpEdgeQuadOffline(canvas)||quad;
+}
+// ---- Image rotation (front / back / single) ----
+function cpRotatedDims(w,h,deg){
+  const r=deg*Math.PI/180,c=Math.abs(Math.cos(r)),s=Math.abs(Math.sin(r));
+  return{w:Math.max(1,Math.round(w*c+h*s)),h:Math.max(1,Math.round(w*s+h*c))};
+}
+function cpRotateCanvas(src,deg){
+  deg=((deg%360)+360)%360;
+  if(!deg)return src;
+  const dims=cpRotatedDims(src.width,src.height,deg);
+  const c=document.createElement("canvas");c.width=dims.w;c.height=dims.h;
+  const ctx=c.getContext("2d");
+  ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.translate(dims.w/2,dims.h/2);ctx.rotate(deg*Math.PI/180);
+  ctx.drawImage(src,-src.width/2,-src.height/2);
+  return c;
+}
+function cpMapQuadRotation(quad,w,h,fromDeg,toDeg){
+  // Corners stay glued to the same card points when the image rotates.
+  const fd=cpRotatedDims(w,h,fromDeg),td=cpRotatedDims(w,h,toDeg);
+  const fr=fromDeg*Math.PI/180,tr=toDeg*Math.PI/180;
+  const cf=Math.cos(fr),sf=Math.sin(fr),ct=Math.cos(tr),st=Math.sin(tr);
+  return quad.map(p=>{
+    const x=p.x*fd.w-fd.w/2,y=p.y*fd.h-fd.h/2;
+    const ox=x*cf+y*sf,oy=-x*sf+y*cf;              // back to original frame
+    const nx=ox*ct-oy*st,ny=ox*st+oy*ct;           // into new rotated frame
+    return{x:Math.min(1,Math.max(0,(nx+td.w/2)/td.w)),
+           y:Math.min(1,Math.max(0,(ny+td.h/2)/td.h))};
+  });
+}
+function cpRefreshPreviewUrl(side){
+  const st=cardPhoto[side];if(!st||!st.loaded)return;
+  const base=imageToCanvas(st.loaded,1400);
+  const rot=cpRotateCanvas(base,(st.rot||0)+(st.fine||0));
+  try{st.previewUrl=rot.toDataURL("image/jpeg",0.92);}catch(e){st.previewUrl=st.url;}
+}
+function cpSetRotation(side,rot,fine){
+  const st=cardPhoto[side];if(!st)return;
+  const from=(st.rot||0)+(st.fine||0),to=rot+fine;
+  if(from!==to&&st.loaded)
+    st.quad=cpMapQuadRotation(st.quad,st.loaded.width,st.loaded.height,from,to);
+  st.rot=rot;st.fine=fine;
+  cpRefreshPreviewUrl(side);
+  renderCardPhotoPreview(side);
+}
+function cpRotate90(side,delta){
+  const st=cardPhoto[side];if(!st)return;
+  cpSetRotation(side,(((st.rot||0)+delta)%360+360)%360,st.fine||0);
+}
+let cpFineRaf=0;
+function cpFineRotate(side,val){
+  const st=cardPhoto[side];if(!st)return;
+  const fine=Math.max(-15,Math.min(15,parseFloat(val)||0));
+  const label=$("cp-fine-label-"+side);
+  if(label)label.textContent=fine.toFixed(1)+"°";
+  if(cpFineRaf)cancelAnimationFrame(cpFineRaf);
+  cpFineRaf=requestAnimationFrame(()=>cpSetRotation(side,st.rot||0,fine));
+}
+function cpResetRotation(side){cpSetRotation(side,0,0);}
+function pickCardPhoto(side){
+  const inp=document.createElement("input");
+  inp.type="file";inp.accept="image/*";
+  inp.onchange=async()=>{
+    const file=inp.files&&inp.files[0];if(!file)return;
+    statusEl.textContent="Card detect chestunnanu: "+file.name+" ...";
+    try{
+      const loaded=await loadImageFile(file);
+      const detCanvas=imageToCanvas(loaded,512);
+      const aiSel=$("opt-cardphoto-ai");
+      const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
+      const quad=aiOn?cpAiDetectOffline(detCanvas):detectCardQuad(detCanvas);
+      if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
+      cardPhoto[side]={file,url:loaded.url,loaded,quad,rot:0,fine:0,previewUrl:null};
+      cpRefreshPreviewUrl(side);
+      renderCardPhotoPreview(side);
+      statusEl.textContent=(side==="front"?"Front":side==="back"?"Back":"Single")+
+        " photo ready. Full image lo corners drag chesi adjust cheyyi, rotate kuda cheyachu.";
+    }catch(e){statusEl.textContent=friendlyError(e);}
+  };
+  inp.click();
+}
+function renderCardPhotoPreview(side){
+  const box=$("cardphoto-"+side);if(!box)return;
+  const st=cardPhoto[side];
+  if(!st){box.innerHTML="";return;}
+  const imgSrc=st.previewUrl||st.url;
+  const pts=st.quad.map(p=>(p.x*100)+","+(p.y*100)).join(" ");
+  const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  const mids=[0,1,2,3].map(i=>mid(st.quad[i],st.quad[(i+1)%4]));
+  box.innerHTML=
+    `<div class="cp-wrap" style="position:relative;width:100%;touch-action:none;user-select:none;-webkit-user-select:none">`+
+    `<img src="${imgSrc}" alt="${side} card photo" draggable="false" style="width:100%;height:auto;display:block;border-radius:8px;pointer-events:none">`+
+    `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">`+
+    `<polygon class="cp-poly" points="${pts}" fill="rgba(255,193,7,0.15)" stroke="#ffc107" stroke-width="0.7" vector-effect="non-scaling-stroke"/></svg>`+
+    mids.map((p,i)=>`<div data-edge="${i}" title="Edge drag" style="position:absolute;left:calc(${p.x*100}% - 11px);top:calc(${p.y*100}% - 11px);width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:grab;touch-action:none;z-index:3"></div>`).join("")+
+    st.quad.map((p,i)=>`<div data-corner="${i}" style="position:absolute;left:calc(${p.x*100}% - 17px);top:calc(${p.y*100}% - 17px);width:34px;height:34px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:grab;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
+    `<div class="cp-mag" style="display:none;position:absolute;width:112px;height:112px;border-radius:50%;border:3px solid #ffc107;box-shadow:0 4px 18px rgba(0,0,0,.55);background-repeat:no-repeat;pointer-events:none;z-index:6;background-color:#fff"></div>`+
+    `</div>`+
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
+    `<button type="button" class="choose" onclick="cpRotate90('${side}',-90)">⟲ Rotate Left</button>`+
+    `<button type="button" class="choose" onclick="cpRotate90('${side}',90)">⟳ Rotate Right</button>`+
+    `<label style="font-size:13px;font-weight:bold">Fine angle</label>`+
+    `<input type="range" min="-15" max="15" step="0.5" value="${st.fine||0}" style="flex:1;min-width:110px" oninput="cpFineRotate('${side}',this.value)">`+
+    `<span id="cp-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${(st.fine||0).toFixed(1)}°</span>`+
+    `<button type="button" class="add" onclick="cpResetRotation('${side}')">Reset</button></div>`+
+    `<div class="small">${esc(st.file.name)} — full image preview: corners / edges ekkadikaina drag cheyachu (touch / mouse), drag chestunte magnifier vastundi. Image meeda tap chesthe daggara corner akkadiki vastundi.</div>`;
+  const wrap=box.querySelector(".cp-wrap");
+  const poly=box.querySelector(".cp-poly");
+  const mag=box.querySelector(".cp-mag");
+  const handles=[...wrap.querySelectorAll("[data-corner]")];
+  const edgeHandles=[...wrap.querySelectorAll("[data-edge]")];
+  const clamp01=v=>Math.min(1,Math.max(0,v));
+  function updateDom(){
+    poly.setAttribute("points",st.quad.map(p=>(p.x*100)+","+(p.y*100)).join(" "));
+    handles.forEach((h,i)=>{
+      h.style.left=`calc(${st.quad[i].x*100}% - 17px)`;
+      h.style.top=`calc(${st.quad[i].y*100}% - 17px)`;
+    });
+    edgeHandles.forEach((h,i)=>{
+      const m=mid(st.quad[i],st.quad[(i+1)%4]);
+      h.style.left=`calc(${m.x*100}% - 11px)`;
+      h.style.top=`calc(${m.y*100}% - 11px)`;
+    });
+  }
+  function showMag(p){
+    const r=wrap.getBoundingClientRect(),zoom=2.6,size=112;
+    mag.style.display="block";
+    mag.style.backgroundImage=`url("${imgSrc}")`;
+    mag.style.backgroundSize=(r.width*zoom)+"px "+(r.height*zoom)+"px";
+    mag.style.backgroundPosition=(-(p.x*r.width*zoom-size/2))+"px "+(-(p.y*r.height*zoom-size/2))+"px";
+    // keep the magnifier away from the finger and inside the preview
+    let left=p.x*r.width+(p.x<0.5?26:-size-26);
+    let top=p.y*r.height+(p.y<0.5?26:-size-26);
+    left=Math.min(Math.max(0,left),Math.max(0,r.width-size));
+    top=Math.min(Math.max(0,top),Math.max(0,r.height-size));
+    mag.style.left=left+"px";mag.style.top=top+"px";
+  }
+  let drag=null; // {kind:'corner'|'edge', idx, startQuad, startPt}
+  function ptFromEvent(e){
+    const r=wrap.getBoundingClientRect();
+    return{x:clamp01((e.clientX-r.left)/r.width),y:clamp01((e.clientY-r.top)/r.height)};
+  }
+  wrap.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    const pt=ptFromEvent(e);
+    const cornerEl=e.target.closest?e.target.closest("[data-corner]"):null;
+    const edgeEl=e.target.closest?e.target.closest("[data-edge]"):null;
+    if(cornerEl){
+      drag={kind:"corner",idx:+cornerEl.dataset.corner};
+    }else if(edgeEl){
+      drag={kind:"edge",idx:+edgeEl.dataset.edge,
+            startQuad:st.quad.map(p=>({x:p.x,y:p.y})),startPt:pt};
+    }else{
+      // tap anywhere on the full image: nearest corner comes to the tap
+      let best=0,bd=1e9;
+      st.quad.forEach((p,i)=>{const d=(p.x-pt.x)**2+(p.y-pt.y)**2;if(d<bd){bd=d;best=i;}});
+      drag={kind:"corner",idx:best};
+      st.quad[best]={x:pt.x,y:pt.y};
+    }
+    try{wrap.setPointerCapture(e.pointerId);}catch(err){}
+    updateDom();
+    showMag(drag.kind==="corner"?st.quad[drag.idx]:pt);
+  });
+  wrap.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    e.preventDefault();
+    const pt=ptFromEvent(e);
+    if(drag.kind==="corner"){
+      st.quad[drag.idx]={x:pt.x,y:pt.y};
+    }else{
+      const dx=pt.x-drag.startPt.x,dy=pt.y-drag.startPt.y;
+      for(const i of [drag.idx,(drag.idx+1)%4])
+        st.quad[i]={x:clamp01(drag.startQuad[i].x+dx),y:clamp01(drag.startQuad[i].y+dy)};
+    }
+    updateDom();
+    showMag(drag.kind==="corner"?st.quad[drag.idx]:pt);
+  });
+  const endDrag=()=>{drag=null;mag.style.display="none";};
+  wrap.addEventListener("pointerup",endDrag);
+  wrap.addEventListener("pointercancel",endDrag);
+}
+function cpOtsu(values){
+  const hist=new Float64Array(256);
+  for(let i=0;i<values.length;i++)hist[Math.max(0,Math.min(255,Math.round(values[i])))]++;
+  const total=values.length;let sum=0;
+  for(let i=0;i<256;i++)sum+=i*hist[i];
+  let sumB=0,wB=0,best=-1,thr=127;
+  for(let t=0;t<256;t++){
+    wB+=hist[t];if(!wB)continue;
+    const wF=total-wB;if(!wF)break;
+    sumB+=t*hist[t];
+    const mB=sumB/wB,mF=(sum-sumB)/wF,v=wB*wF*(mB-mF)*(mB-mF);
+    if(v>best){best=v;thr=t;}
+  }
+  return thr;
+}
+function cpComponents(mask,w,h,minSize){
+  // All sizeable components, largest first. A small card on a light table
+  // is often NOT the largest blob (floor/table wins), so callers must look
+  // at several components per mask, not only the biggest.
+  const seen=new Uint8Array(w*h),comps=[];
+  const stack=[];
+  for(let s=0;s<w*h;s++){
+    if(!mask[s]||seen[s])continue;
+    const pts=[];stack.length=0;stack.push(s);seen[s]=1;
+    while(stack.length){
+      const p=stack.pop();pts.push(p);
+      const x=p%w,y=(p/w)|0;
+      if(x>0&&mask[p-1]&&!seen[p-1]){seen[p-1]=1;stack.push(p-1);}
+      if(x<w-1&&mask[p+1]&&!seen[p+1]){seen[p+1]=1;stack.push(p+1);}
+      if(y>0&&mask[p-w]&&!seen[p-w]){seen[p-w]=1;stack.push(p-w);}
+      if(y<h-1&&mask[p+w]&&!seen[p+w]){seen[p+w]=1;stack.push(p+w);}
+    }
+    if(pts.length>=minSize)comps.push(pts);
+  }
+  comps.sort((a,b)=>b.length-a.length);
+  return comps;
+}
+function cpHull(points){
+  const pts=points.slice().sort((a,b)=>a.x-b.x||a.y-b.y);
+  if(pts.length<3)return pts;
+  const cross=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);
+  const lower=[],upper=[];
+  for(const p of pts){
+    while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();
+    lower.push(p);
+  }
+  for(let i=pts.length-1;i>=0;i--){
+    const p=pts[i];
+    while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();
+    upper.push(p);
+  }
+  lower.pop();upper.pop();
+  return lower.concat(upper);
+}
+function cpSimplify(hullPts,eps){
+  const pts=hullPts;if(pts.length<=4)return pts;
+  let iMin=0,iMax=0;
+  pts.forEach((p,i)=>{if(p.x+p.y<pts[iMin].x+pts[iMin].y)iMin=i;
+    if(p.x+p.y>pts[iMax].x+pts[iMax].y)iMax=i;});
+  const chain=(a,b)=>{const out=[];let i=a;
+    while(true){out.push(i);if(i===b)break;i=(i+1)%pts.length;}return out;};
+  const dp=idxs=>{
+    if(idxs.length<=2)return idxs;
+    const a=pts[idxs[0]],b=pts[idxs[idxs.length-1]];
+    const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
+    let m=0,md=-1;
+    idxs.forEach((k,j)=>{const d=Math.abs(dx*(pts[k].y-a.y)-dy*(pts[k].x-a.x))/L;
+      if(d>md){md=d;m=j;}});
+    if(md<=eps)return [idxs[0],idxs[idxs.length-1]];
+    return dp(idxs.slice(0,m+1)).slice(0,-1).concat(dp(idxs.slice(m)));
+  };
+  const keep=new Set(dp(chain(iMin,iMax)).concat(dp(chain(iMax,iMin))));
+  return pts.filter((_,i)=>keep.has(i));
+}
+function cpOrderQuad(q){
+  const pick=fn=>q.reduce((best,p)=>fn(p)>fn(best)?p:best,q[0]);
+  return [pick(p=>-(p.x+p.y)),pick(p=>p.x-p.y),pick(p=>p.x+p.y),pick(p=>-(p.x-p.y))];
+}
+function detectCardQuad(canvas){
+  const w=canvas.width,h=canvas.height;
+  const ctx=canvas.getContext("2d",{willReadFrequently:true});
+  const d=ctx.getImageData(0,0,w,h).data;
+  const lum=new Float32Array(w*h),sat=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){
+    const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+    lum[i]=(r+g+b)/3;sat[i]=Math.max(r,g,b)-Math.min(r,g,b);
+  }
+  const tLum=cpOtsu(lum),tSat=cpOtsu(sat);
+  const masks=[];
+  for(const dt of [-10,0,15,30,45])masks.push(i=>lum[i]>tLum+dt);
+  masks.push(i=>lum[i]<tLum-15);       // dark / coloured card on light bg
+  masks.push(i=>sat[i]>tSat+20);       // strongly coloured card
+  // Small card on white/light table: card is tinted (peach/green/blue)
+  // while table is near-white and floor is dark brown. Saturation and
+  // "not near-white" masks separate the card even when it is small.
+  for(const st of [18,30,45,65])masks.push(i=>sat[i]>st);
+  masks.push(i=>lum[i]<238||sat[i]>22);          // not near-white
+  masks.push(i=>lum[i]<225&&sat[i]>14);          // tinted, not white/grey
+  masks.push(i=>(255-lum[i])+sat[i]*1.6>95);     // colour distance from white
+  const cand=[];
+  const addCand=p=>{
+    if(cand.length>=48)return;
+    if(cand.some(q=>(p.x-q.x)*(p.x-q.x)+(p.y-q.y)*(p.y-q.y)<=81))return;
+    cand.push({x:Math.round(p.x),y:Math.round(p.y)});
+  };
+  for(const test of masks){
+    const mask=new Uint8Array(w*h);let count=0;
+    for(let i=0;i<w*h;i++)if(test(i)){mask[i]=1;count++;}
+    const frac=count/(w*h);
+    if(frac<0.03||frac>0.98)continue;
+    // Several components per mask: the card may be the 2nd/3rd blob when
+    // table/floor/hand form a bigger one.
+    const comps=cpComponents(mask,w,h,w*h*0.025).slice(0,4);
+    for(const comp of comps){
+      if(comp.length>w*h*0.92)continue;
+      const inComp=new Uint8Array(w*h);
+      for(const p of comp)inComp[p]=1;
+      const boundary=[];
+      for(let k=0;k<comp.length;k+=2){
+        const p=comp[k],x=p%w,y=(p/w)|0;
+        if(x===0||y===0||x===w-1||y===h-1||!inComp[p-1]||!inComp[p+1]||!inComp[p-w]||!inComp[p+w])
+          boundary.push({x,y});
+      }
+      const hullPts=cpHull(boundary);
+      for(const eps of [4,8,14,22])for(const p of cpSimplify(hullPts,eps))addCand(p);
+    }
+  }
+  const sampleArr=(arr,x,y)=>{
+    if(x<0||y<0||x>=w-1||y>=h-1)return 0;
+    const x0=Math.floor(x),y0=Math.floor(y),fx=x-x0,fy=y-y0,i=y0*w+x0;
+    return arr[i]*(1-fx)*(1-fy)+arr[i+1]*fx*(1-fy)+arr[i+w]*(1-fx)*fy+arr[i+w+1]*fx*fy;
+  };
+  const sampleLum=(x,y)=>sampleArr(lum,x,y);
+  const sampleSat=(x,y)=>sampleArr(sat,x,y);
+  // Colour distance across an edge: a pale peach/green card on a white
+  // table has little luminance contrast but clear colour contrast.
+  const edgeColorDiff=(x1,y1,x2,y2)=>{
+    const px=(x,y)=>{
+      x=Math.min(w-1,Math.max(0,Math.round(x)));y=Math.min(h-1,Math.max(0,Math.round(y)));
+      const i=(y*w+x)*4;return [d[i],d[i+1],d[i+2]];
+    };
+    const a=px(x1,y1),b=px(x2,y2);
+    return Math.sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+
+      (a[2]-b[2])*(a[2]-b[2]))/1.7;
+  };
+  const median=arr=>{const s=arr.slice().sort((a,b)=>a-b);return s[s.length>>1];};
+  function scoreQuad(raw){
+    const q=cpOrderQuad(raw);
+    if(new Set(q.map(p=>p.x+","+p.y)).size<4)return -1;
+    let area2=0;const sides=[];
+    for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];
+      area2+=a.x*b.y-b.x*a.y;sides.push(Math.hypot(b.x-a.x,b.y-a.y));}
+    const area=Math.abs(area2)/2;
+    const qw=(sides[0]+sides[2])/2,qh=(sides[1]+sides[3])/2;
+    if(qh<30||qw<50||qw<w*0.36||qh<h*0.13)return -1;
+    const asp=qw/qh;
+    // Card lying flat photographed at an oblique angle is foreshortened:
+    // apparent aspect can reach ~2.2 even though the card itself is 1.586.
+    if(asp<1.22||asp>2.45)return -1;
+    if(area<0.065*w*h||area>0.98*w*h)return -1;
+    if(Math.min(sides[0],sides[2])/Math.max(sides[0],sides[2])<0.55)return -1;
+    if(Math.min(sides[1],sides[3])/Math.max(sides[1],sides[3])<0.55)return -1;
+    const cen={x:(q[0].x+q[1].x+q[2].x+q[3].x)/4,y:(q[0].y+q[1].y+q[2].y+q[3].y)/4};
+    const diffs=[],edgeMeds=[];
+    let outSatSum=0,outTexSum=0,outCnt=0,borderTexSum=0,borderCnt=0;
+    for(let i=0;i<4;i++){
+      const a=q[i],b=q[(i+1)%4],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
+      let nx=-dy/L,ny=dx/L;
+      if(nx*(cen.x-a.x)+ny*(cen.y-a.y)<0){nx=-nx;ny=-ny;}
+      const off=Math.max(3,Math.min(7,qh*0.045));
+      const side=[];
+      for(let k=0;k<18;k++){
+        const t=0.06+0.88*k/17,px=a.x+dx*t,py=a.y+dy*t;
+        const dv=edgeColorDiff(px+nx*off,py+ny*off,px-nx*off,py-ny*off);
+        diffs.push(dv);side.push(dv);
+        // Ring just outside the quad: if it still looks like card
+        // (saturated / textured), this quad is an inner sub-region.
+        // Content touching the border (photo/text cut by the quad edge)
+        // means the quad is too tight: a real card has a plain margin.
+        const bx=px+nx*off,by=py+ny*off;
+        if(bx>=3&&by>=3&&bx<w-3&&by<h-3){
+          borderTexSum+=Math.min(Math.abs(sampleLum(bx+3,by)-sampleLum(bx-3,by)),60)+
+                        Math.min(Math.abs(sampleLum(bx,by+3)-sampleLum(bx,by-3)),60);
+          borderCnt++;
+        }
+        const ox=px-nx*(off+10),oy=py-ny*(off+10);
+        if(ox>=3&&oy>=3&&ox<w-3&&oy<h-3){
+          outSatSum+=sampleSat(ox,oy);
+          outTexSum+=Math.min(Math.abs(sampleLum(ox+3,oy)-sampleLum(ox-3,oy)),60)+
+                     Math.min(Math.abs(sampleLum(ox,oy+3)-sampleLum(ox,oy-3)),60);
+          outCnt++;
+        }
+      }
+      edgeMeds.push(median(side));
+    }
+    const sorted=diffs.slice().sort((a,b)=>a-b);
+    // Weakest edge matters: an expanded quad that swallows table on one
+    // side has one edge with no real border along much of its length.
+    const edge=median(diffs)+0.8*sorted[Math.floor(sorted.length*0.25)]+
+      0.9*Math.min(...edgeMeds)+
+      0.3*diffs.reduce((s,v)=>s+Math.min(v,80),0)/diffs.length;
+    const grid=[],gridSat=[];
+    let texSum=0,texCnt=0,satSum=0,coverCnt=0;
+    for(let r=0;r<7;r++){grid.push([]);gridSat.push([]);
+      for(let c=0;c<11;c++){
+        const u=0.05+0.9*c/10,v=0.03+0.94*r/6;
+        const px=(q[0].x*(1-u)+q[1].x*u)*(1-v)+(q[3].x*(1-u)+q[2].x*u)*v;
+        const py=(q[0].y*(1-u)+q[1].y*u)*(1-v)+(q[3].y*(1-u)+q[2].y*u)*v;
+        grid[r].push(sampleLum(px,py));
+        const sv=sampleSat(px,py);gridSat[r].push(sv);satSum+=sv;
+        // Fine texture at fixed ±3px offset (size-independent): card
+        // text/photo/QR scores high, smooth table/floor scores low.
+        const localTex=Math.min(Math.abs(sampleLum(px+3,py)-sampleLum(px-3,py)),60)+
+                Math.min(Math.abs(sampleLum(px,py+3)-sampleLum(px,py-3)),60);
+        texSum+=localTex;texCnt+=2;
+        if(localTex>7||sv>15)coverCnt++;
+      }}
+    const flat=grid.flat(),interior=median(flat);
+    const strips=[median(grid[0]),median(grid[6]),
+      median(grid.map(r=>r[0])),median(grid.map(r=>r[10]))];
+    let stripPen=1;
+    for(const st of strips)stripPen*=Math.exp(-Math.max(0,interior-st-18)/50);
+    const texture=texSum/Math.max(texCnt,1);
+    const satMean=satSum/(7*11);
+    const aspPen=Math.exp(-Math.pow(Math.log(asp/1.65),2)/(2*0.30*0.30));
+    let anglePen=1;
+    for(let i=0;i<4;i++){
+      const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4];
+      const v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
+      const cos=(v1.x*v2.x+v1.y*v2.y)/((Math.hypot(v1.x,v1.y)||1)*(Math.hypot(v2.x,v2.y)||1));
+      const deg=Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI;
+      anglePen*=Math.exp(-Math.pow((deg-90)/38,2)*0.5);
+    }
+    // Corners glued to the image border usually mean table/floor, not a
+    // card (a card filling the frame still wins on edge+texture).
+    let borderPen=1;
+    for(const p of q)
+      if(p.x<=2||p.y<=2||p.x>=w-3||p.y>=h-3)borderPen*=0.80;
+    const coverage=coverCnt/(7*11);
+    const outSat=outCnt?outSatSum/outCnt:0,outTex=outCnt?outTexSum/(outCnt*2):0;
+    const outsidePen=1/(1+outTex*0.055+Math.max(0,outSat-16)*0.012);
+    const borderTex=borderCnt?borderTexSum/(borderCnt*2):0;
+    const borderContentPen=1/(1+Math.max(0,borderTex-4)*0.10);
+    return (edge*2.2+texture*1.2+satMean*0.5+interior*0.06)*aspPen*stripPen*anglePen*
+      borderPen*Math.pow(area/(w*h),0.65)*Math.pow(0.35+0.65*coverage,0.7)*
+      Math.sqrt(outsidePen*borderContentPen)*1.6;
+  }
+  let best=-1,bestQuad=null;
+  for(let a=0;a<cand.length;a++)for(let b=a+1;b<cand.length;b++)
+    for(let c=b+1;c<cand.length;c++)for(let e=c+1;e<cand.length;e++){
+      const raw=[cand[a],cand[b],cand[c],cand[e]];
+      const s=scoreQuad(raw);
+      if(s>best){best=s;bestQuad=cpOrderQuad(raw);}
+    }
+  // Long straight-edge (Hough) proposals: a pale card on a white table
+  // may not form a clean mask blob, but its four borders are still long
+  // straight colour edges. Vote for near-horizontal / near-vertical lines
+  // and score quads formed by their intersections.
+  {
+    const grad=new Float32Array(w*h);
+    for(let y=2;y<h-2;y++)for(let x=2;x<w-2;x++){
+      const i=y*w+x;
+      grad[i]=Math.abs(lum[i+2]-lum[i-2])+Math.abs(lum[i+2*w]-lum[i-2*w])+
+        0.7*(Math.abs(sat[i+2]-sat[i-2])+Math.abs(sat[i+2*w]-sat[i-2*w]));
+    }
+    const edgePts=[];
+    for(let y=2;y<h-2;y+=2)for(let x=2;x<w-2;x+=2){
+      const gv=grad[y*w+x];
+      if(gv>=20)edgePts.push([x,y,Math.min(gv,60)]);
+    }
+    const lineGroups=[[],[]]; // 0: horizontal-ish, 1: vertical-ish
+    for(let gI=0;gI<2;gI++){
+      const acc=new Map();
+      for(let deg=-20;deg<=20;deg+=2){
+        const phi=(gI===0?90+deg:deg)*Math.PI/180;
+        const cphi=Math.cos(phi),sphi=Math.sin(phi);
+        for(const [x,y,gv] of edgePts){
+          const rho=Math.round((x*cphi+y*sphi)/2);
+          const key=deg+":"+rho;
+          acc.set(key,(acc.get(key)||0)+gv);
+        }
+      }
+      const peaks=[...acc.entries()].map(([key,v])=>{
+        const [deg,rho]=key.split(":").map(Number);
+        return {phi:(gI===0?90+deg:deg)*Math.PI/180,deg,rho:rho*2,v};
+      }).sort((a,b)=>b.v-a.v);
+      for(const p of peaks){
+        if(lineGroups[gI].length>=14)break;
+        if(lineGroups[gI].some(q=>Math.abs(q.rho-p.rho)<14&&Math.abs(q.deg-p.deg)<7))continue;
+        lineGroups[gI].push(p);
+      }
+    }
+    const intersect=(l1,l2)=>{
+      const a1=Math.cos(l1.phi),b1=Math.sin(l1.phi);
+      const a2=Math.cos(l2.phi),b2=Math.sin(l2.phi);
+      const det=a1*b2-a2*b1;
+      if(Math.abs(det)<0.2)return null;
+      return {x:(l1.rho*b2-l2.rho*b1)/det,y:(a1*l2.rho-a2*l1.rho)/det};
+    };
+    const [hLines,vLines]=lineGroups;
+    for(let i=0;i<hLines.length;i++)for(let j=i+1;j<hLines.length;j++){
+      const qhApprox=Math.abs(hLines[i].rho-hLines[j].rho);
+      if(qhApprox<45||qhApprox>h*0.9)continue;
+      for(let k=0;k<vLines.length;k++)for(let l=k+1;l<vLines.length;l++){
+        const qwApprox=Math.abs(vLines[k].rho-vLines[l].rho);
+        if(qwApprox<70||qwApprox>w*1.02)continue;
+        const asp=qwApprox/qhApprox;
+        if(asp<1.2||asp>2.5)continue;
+        const pts=[intersect(hLines[i],vLines[k]),intersect(hLines[i],vLines[l]),
+                   intersect(hLines[j],vLines[l]),intersect(hLines[j],vLines[k])];
+        if(pts.some(p=>!p||p.x<-15||p.y<-15||p.x>w+15||p.y>h+15))continue;
+        const s=scoreQuad(pts);
+        if(s>best){best=s;bestQuad=cpOrderQuad(pts);}
+      }
+    }
+  }
+  if(bestQuad){
+    // Expansion + corner refinement for alignment: detected quads often
+    // sit on the saturated inner bands and crop the pale card margins
+    // (back side especially). Try widening the quad, then hill-climb each
+    // corner onto the strongest nearby edge. An extra area bonus stops
+    // refinement shrinking back to the inner region.
+    const objective=q=>{
+      const s=scoreQuad(q);if(s<=0)return -1;
+      let a2=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4];a2+=a.x*b.y-b.x*a.y;}
+      return s*Math.pow(Math.abs(a2)/2/(w*h),0.55);
+    };
+    const cen={x:bestQuad.reduce((s,p)=>s+p.x,0)/4,y:bestQuad.reduce((s,p)=>s+p.y,0)/4};
+    let cur=bestQuad.map(p=>({x:p.x,y:p.y})),curScore=objective(cur);
+    for(const fx of [0.04,0.08,0.12,0.17])for(const fy of [0,0.04,0.08,0.12]){
+      const q=bestQuad.map(p=>({x:cen.x+(p.x-cen.x)*(1+fx),
+                                y:cen.y+(p.y-cen.y)*(1+fy)}));
+      const s=objective(q)*(1+fx*0.7+fy*0.8);
+      if(s>curScore){curScore=s;cur=q;}
+    }
+    for(const step of [10,6,3,1.5]){
+      let improved=true,guard=0;
+      while(improved&&guard++<24){
+        improved=false;
+        for(let i=0;i<4;i++)for(const [dx,dy] of
+            [[step,0],[-step,0],[0,step],[0,-step],
+             [step,step],[step,-step],[-step,step],[-step,-step]]){
+          const q=cur.map((p,j)=>j===i?{x:p.x+dx,y:p.y+dy}:{x:p.x,y:p.y});
+          if(q.some(p=>p.x<-8||p.y<-8||p.x>w+8||p.y>h+8))continue;
+          const s=objective(q);
+          if(s>curScore+0.01){curScore=s;cur=q;improved=true;}
+        }
+      }
+    }
+    bestQuad=cpOrderQuad(cur);
+  }
+  if(!bestQuad)bestQuad=[{x:w*0.04,y:h*0.04},{x:w*0.96,y:h*0.04},
+    {x:w*0.96,y:h*0.96},{x:w*0.04,y:h*0.96}];
+  // portrait card photo: rotate corner order so long side is horizontal
+  const topLen=Math.hypot(bestQuad[1].x-bestQuad[0].x,bestQuad[1].y-bestQuad[0].y);
+  const sideLen=Math.hypot(bestQuad[3].x-bestQuad[0].x,bestQuad[3].y-bestQuad[0].y);
+  if(sideLen>topLen)bestQuad=[bestQuad[3],bestQuad[0],bestQuad[1],bestQuad[2]];
+  return bestQuad.map(p=>({x:p.x/w,y:p.y/h}));
+}
+function cpSolveHomography(dst,src){
+  const A=[],b=[];
+  for(let i=0;i<4;i++){
+    const x=dst[i].x,y=dst[i].y,u=src[i].x,v=src[i].y;
+    A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);
+    A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v);
+  }
+  for(let col=0;col<8;col++){
+    let piv=col;
+    for(let r=col+1;r<8;r++)if(Math.abs(A[r][col])>Math.abs(A[piv][col]))piv=r;
+    [A[col],A[piv]]=[A[piv],A[col]];[b[col],b[piv]]=[b[piv],b[col]];
+    const div=A[col][col]||1e-9;
+    for(let r=0;r<8;r++){
+      if(r===col)continue;
+      const f=A[r][col]/div;
+      for(let c=col;c<8;c++)A[r][c]-=f*A[col][c];
+      b[r]-=f*b[col];
+    }
+  }
+  return b.map((v,i)=>v/(A[i][i]||1e-9));
+}
+function cpBoxBlur(src,W,H,r){
+  const tmp=new Float32Array(W*H),out=new Float32Array(W*H),win=2*r+1;
+  for(let y=0;y<H;y++){
+    let acc=0;const row=y*W;
+    for(let x=-r;x<=r;x++)acc+=src[row+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){
+      tmp[row+x]=acc/win;
+      acc+=src[row+Math.min(W-1,x+r+1)]-src[row+Math.max(0,x-r)];
+    }
+  }
+  for(let x=0;x<W;x++){
+    let acc=0;
+    for(let y=-r;y<=r;y++)acc+=tmp[Math.min(H-1,Math.max(0,y))*W+x];
+    for(let y=0;y<H;y++){
+      out[y*W+x]=acc/win;
+      acc+=tmp[Math.min(H-1,y+r+1)*W+x]-tmp[Math.max(0,y-r)*W+x];
+    }
+  }
+  return out;
+}
+// Strong print enhance for WhatsApp card photos: white balance, uneven-light
+// (dark corner / glare) correction, adaptive brightness+contrast tone curve,
+// colour vibrance, then multi-scale text sharpening. Letters/photo/QR are
+// protected by highlight/shadow damping and a clamped detail gain.
+function cpEnhancePrint(od,W,H){
+  const N=W*H,lum=new Float32Array(N),hist=new Float64Array(256);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    lum[i]=0.299*od[p]+0.587*od[p+1]+0.114*od[p+2];
+    hist[Math.max(0,Math.min(255,Math.round(lum[i])))]++;
+  }
+  const pct=q=>{let acc=0;for(let i=0;i<256;i++){acc+=hist[i];if(acc>=N*q)return i;}return 255;};
+  const p01=pct(0.01),p50=pct(0.50),p90=pct(0.90),p99=pct(0.995);
+  // white balance from bright, near-neutral pixels (card background)
+  let sr=0,sg=0,sb=0,cnt=0;
+  const wbLo=Math.max(pct(0.65),90);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    if(lum[i]<wbLo||lum[i]>p99)continue;
+    const mx=Math.max(od[p],od[p+1],od[p+2]),mn=Math.min(od[p],od[p+1],od[p+2]);
+    if(mx-mn>48)continue;
+    sr+=od[p];sg+=od[p+1];sb+=od[p+2];cnt++;
+  }
+  let gr=1,gg=1,gb=1;
+  if(cnt>N*0.02){
+    const ar=sr/cnt,ag=sg/cnt,ab=sb/cnt,avg=(ar+ag+ab)/3;
+    const gain=a=>Math.min(1.24,Math.max(0.80,Math.pow(avg/Math.max(a,1),0.9)));
+    gr=gain(ar);gg=gain(ag);gb=gain(ab);
+  }
+  // uneven illumination map: per-cell bright percentile, smoothed
+  const cell=80,gw=Math.ceil(W/cell),gh=Math.ceil(H/cell);
+  const grid=new Float32Array(gw*gh);
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    const ch=new Float64Array(256);let cn=0;
+    const y1=Math.min(H,(gy+1)*cell),x1=Math.min(W,(gx+1)*cell);
+    for(let y=gy*cell;y<y1;y++)for(let x=gx*cell;x<x1;x++){
+      ch[Math.max(0,Math.min(255,Math.round(lum[y*W+x])))]++;cn++;
+    }
+    let acc=0,val=255;
+    for(let i=0;i<256;i++){acc+=ch[i];if(acc>=cn*0.85){val=i;break;}}
+    grid[gy*gw+gx]=val;
+  }
+  for(let pass=0;pass<2;pass++){
+    const sm=new Float32Array(grid);
+    for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+      let s=0,c=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const xx=gx+dx,yy=gy+dy;
+        if(xx<0||yy<0||xx>=gw||yy>=gh)continue;
+        s+=grid[yy*gw+xx];c++;
+      }
+      sm[gy*gw+gx]=s/c;
+    }
+    grid.set(sm);
+  }
+  const illumAt=(x,y)=>{
+    const fx=Math.min(gw-1,Math.max(0,x/cell-0.5)),fy=Math.min(gh-1,Math.max(0,y/cell-0.5));
+    const x0=Math.floor(fx),y0=Math.floor(fy);
+    const x1=Math.min(gw-1,x0+1),y1=Math.min(gh-1,y0+1),tx=fx-x0,ty=fy-y0;
+    return (grid[y0*gw+x0]*(1-tx)+grid[y0*gw+x1]*tx)*(1-ty)+
+           (grid[y1*gw+x0]*(1-tx)+grid[y1*gw+x1]*tx)*ty;
+  };
+  // adaptive tone LUT: auto-levels + gamma lift for dark photos + S-curve
+  const lo=Math.min(p01,52),hi=Math.max(p99,205);
+  let gamma=0.95;
+  if(p50<178)gamma=Math.min(0.95,Math.max(0.60,
+    Math.log(178/255)/Math.log(Math.max(p50,24)/255)));
+  const lut=new Float32Array(256);
+  for(let v=0;v<256;v++){
+    let x=(v-lo)/Math.max(hi-lo,1);
+    x=Math.min(1,Math.max(0,x));
+    x=Math.pow(x,gamma);
+    x=0.66*x+0.34*(x*x*(3-2*x));            // contrast S-curve
+    if(x>0.90)x=0.90+(x-0.90)*0.72;          // highlight soft knee (glare)
+    lut[v]=Math.min(252,Math.max(2,x*255));
+  }
+  const lutAt=v=>{
+    v=Math.min(255,Math.max(0,v));
+    const i=Math.floor(v),f=v-i;
+    return lut[i]*(1-f)+lut[Math.min(255,i+1)]*f;
+  };
+  const illumTarget=Math.max(p90,150);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,p=i*4;
+    const illum=Math.max(illumAt(x,y),40);
+    const gIllum=Math.min(1.42,Math.max(0.86,Math.pow(illumTarget/illum,0.48)));
+    let r=lutAt(od[p]*gr*gIllum),g=lutAt(od[p+1]*gg*gIllum),b=lutAt(od[p+2]*gb*gIllum);
+    // vibrance: dull colours boosted more, skin tones protected
+    const gray=0.299*r+0.587*g+0.114*b;
+    const sat=Math.max(r,g,b)-Math.min(r,g,b);
+    let vf=1.08+0.10*(1-Math.min(sat,160)/160);
+    if(r>g&&g>b&&r-b<95)vf=Math.min(vf,1.06);
+    od[p]=gray+(r-gray)*vf;od[p+1]=gray+(g-gray)*vf;od[p+2]=gray+(b-gray)*vf;
+  }
+  // text clarity: multi-scale unsharp on luminance, applied to all channels
+  for(let i=0,p=0;i<N;i++,p+=4)lum[i]=0.299*od[p]+0.587*od[p+1]+0.114*od[p+2];
+  const blurFine=cpBoxBlur(cpBoxBlur(lum,W,H,2),W,H,2);
+  const blurWide=cpBoxBlur(lum,W,H,11);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    const detail=lum[i]-blurFine[i],local=blurFine[i]-blurWide[i];
+    let delta=0.95*detail+0.42*local;
+    if(Math.abs(detail)<3)delta*=0.35;                 // flat-area noise gate
+    const textDark=blurWide[i]-lum[i];                 // letters darker than bg
+    if(textDark>16)delta-=Math.min(20,(textDark-16)*0.16);
+    delta=Math.min(44,Math.max(-44,delta));
+    if(lum[i]>233&&delta>0)delta*=0.35;                // protect whites/glare
+    if(lum[i]<26&&delta<0)delta*=0.5;                  // protect deep blacks
+    od[p]+=delta;od[p+1]+=delta;od[p+2]+=delta;
+  }
+}
+function cpWarpEnhance(srcCanvas,quadNorm){
+  const W=1600,H=1008;
+  const src=quadNorm.map(p=>({x:p.x*srcCanvas.width,y:p.y*srcCanvas.height}));
+  const dst=[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}];
+  const m=cpSolveHomography(dst,src);
+  const sctx=srcCanvas.getContext("2d",{willReadFrequently:true});
+  const sd=sctx.getImageData(0,0,srcCanvas.width,srcCanvas.height).data;
+  const sw=srcCanvas.width,sh=srcCanvas.height;
+  const out=document.createElement("canvas");out.width=W;out.height=H;
+  const octx=out.getContext("2d",{willReadFrequently:true});
+  const img=octx.createImageData(W,H),od=img.data;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const den=m[6]*x+m[7]*y+1;
+    const sx=(m[0]*x+m[1]*y+m[2])/den,sy=(m[3]*x+m[4]*y+m[5])/den;
+    const o=(y*W+x)*4;
+    if(sx<0||sy<0||sx>=sw-1||sy>=sh-1){od[o]=od[o+1]=od[o+2]=255;od[o+3]=255;continue;}
+    const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0,i=(y0*sw+x0)*4;
+    for(let ch=0;ch<3;ch++)
+      od[o+ch]=sd[i+ch]*(1-fx)*(1-fy)+sd[i+4+ch]*fx*(1-fy)+
+        sd[i+sw*4+ch]*(1-fx)*fy+sd[i+sw*4+4+ch]*fx*fy;
+    od[o+3]=255;
+  }
+  cpEnhancePrint(od,W,H);
+  octx.putImageData(img,0,0);
+  return out;
+}
+async function convertCardPhoto(){
+  previewMode="CARDPHOTO";
+  const modeSel=$("opt-cardphoto-mode");
+  const singleMode=(modeSel&&modeSel.value==="single")||
+    (cardPhoto.single&&!(cardPhoto.front&&cardPhoto.back));
+  const aiSel=$("opt-cardphoto-ai");
+  const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
+  const warpSide=async side=>{
+    const loaded=await loadImageFile(cardPhoto[side].file);
+    try{
+      const base=imageToCanvas(loaded,2600);
+      const src=cpRotateCanvas(base,(cardPhoto[side].rot||0)+(cardPhoto[side].fine||0));
+      let card=cpWarpEnhance(src,cardPhoto[side].quad);
+      if(aiOn)card=cpAiEnhanceOffline(card);
+      return card;
+    }finally{URL.revokeObjectURL(loaded.url);}
+  };
+  if(singleMode){
+    if(!cardPhoto.single){
+      statusEl.textContent="Single image upload cheyyi buddie.";
+      return false;
+    }
+    statusEl.textContent="Image to Print (Single): crop + align + enhance chestunnanu...";
+    const card=await warpSide("single");
+    // Single image: A4 page FULL ga (card size kadu) — landscape A4
+    // full-bleed, image page motham cover chestundi.
+    const a4=document.createElement("canvas");a4.width=3508;a4.height=2480;
+    const ax=a4.getContext("2d");
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    ax.drawImage(card,0,0,a4.width,a4.height);
+    const singleBlob=await canvasJpegBlob(card,0.98);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:841.89,pageH:595.28,margin:0}]);
+    await chargeOne("CARDPHOTO"); // 1 point, only after successful generation
+    await downloadBlob(singleBlob,"image_to_print_single.jpg");
+    await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),
+      "image_to_print_single_A4_fullpage.pdf");
+    if(cardPhoto.single.url)URL.revokeObjectURL(cardPhoto.single.url);
+    cardPhoto.single=null;renderCardPhotoPreview("single");
+    return "Done! Image to Print Single + A4 Full Page ready.";
+  }
+  if(!cardPhoto.front||!cardPhoto.back){
+    statusEl.textContent="Front photo + Back photo rendu upload cheyyi buddie.";
+    return false;
+  }
+  statusEl.textContent="Image to Print: crop + align + enhance chestunnanu...";
+  const cards={};
+  for(const side of ["front","back"])cards[side]=await warpSide(side);
+  const W=1600,H=1008,gapSide=64;
+  const merged=document.createElement("canvas");
+  merged.width=W*2+gapSide;merged.height=H;
+  const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
+  mx.drawImage(cards.front,0,0);mx.drawImage(cards.back,W+gapSide,0);
+  const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+  const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+  const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+  ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+  ax.drawImage(cards.front,cx,cy,cw,ch);
+  ax.drawImage(cards.back,cx+cw+gapA4,cy,cw,ch);
+  ax.strokeStyle="#999";ax.lineWidth=2;
+  ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
+  const mergedBlob=await canvasJpegBlob(merged,0.98);
+  const frontBlob=await canvasJpegBlob(cards.front,0.98);
+  const backBlob=await canvasJpegBlob(cards.back,0.98);
+  const a4Blob=await canvasJpegBlob(a4,0.95);
+  const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+    width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+  await chargeOne("CARDPHOTO"); // 1 point, only after successful generation
+  await downloadBlob(mergedBlob,"image_to_print_side_by_side.jpg");
+  await downloadBlob(frontBlob,"image_to_print_front.jpg");
+  await downloadBlob(backBlob,"image_to_print_back.jpg");
+  await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),"image_to_print_A4.pdf");
+  for(const side of ["front","back"]){
+    if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
+    cardPhoto[side]=null;renderCardPhotoPreview(side);
+  }
+  return "Done! Image to Print Side-by-Side/Front/Back/A4 ready.";
 }
 let qrLibPromise=null;
 function loadQrLib(){
