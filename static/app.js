@@ -1996,9 +1996,14 @@ function ehsCardPair(c){
     fx1=bx1=w*0.3405;fx2=bx2=w*0.6613;
     fy1=h*0.0436;fy2=h*0.1813;by1=h*0.1860;by2=h*0.3112;
   }
+  // Trim the thin white/grey frame outside the border at top and bottom
+  // (0.6% each side, well inside the navy bars, so no letters are cut),
+  // then enlarge both cards a little top-to-bottom (+6% height) as asked.
+  const fTrim=(fy2-fy1)*0.006,bTrim=(by2-by1)*0.006;
+  fy1+=fTrim;fy2-=fTrim;by1+=bTrim;by2-=bTrim;
   const frontSrc=cropCanvas(c,fx1,fy1,fx2,fy2);
   const backSrc=cropCanvas(c,bx1,by1,bx2,by2);
-  const W=1600,H=Math.round(W*frontSrc.height/frontSrc.width);
+  const W=1600,H=Math.round(W*frontSrc.height/frontSrc.width*1.06);
   function sharpen(out){
     // mild unsharp mask so enlarged back text/QR stays crisp, no halos
     const octx=out.getContext("2d");
@@ -2013,12 +2018,61 @@ function ehsCardPair(c){
     }
     octx.putImageData(img,0,0);
   }
+  function squareCorners(out){
+    // Rectangular output, no round edges: flood-fill the white/grey
+    // corner areas outside the rounded card border from each corner and
+    // repaint them with the same navy background colour sampled from
+    // the card's own top/bottom bar, so corners become square navy
+    // with no white spaces. Dilation also removes the light arc line.
+    const octx=out.getContext("2d");
+    const img=octx.getImageData(0,0,W,H),d=img.data;
+    const px=(x,y)=>{const i=(y*W+x)*4;return [d[i],d[i+1],d[i+2]];};
+    const topCol=px(W>>1,Math.max(2,Math.round(H/50)));
+    const botCol=px(W>>1,H-1-Math.max(2,Math.round(H/50)));
+    const bx=Math.round(W*0.14),by=Math.round(H*0.16),R=18;
+    const corners=[[0,0,topCol],[W-1,0,topCol],[0,H-1,botCol],[W-1,H-1,botCol]];
+    for(const [sx,sy,col] of corners){
+      const seen=new Set(),filled=[],stack=[[sx,sy]];
+      while(stack.length){
+        const [x,y]=stack.pop(),key=y*W+x;
+        if(seen.has(key))continue;seen.add(key);
+        if(Math.abs(x-sx)>bx||Math.abs(y-sy)>by)continue;
+        const i=key*4;
+        if(Math.min(d[i],d[i+1],d[i+2])<200)continue;
+        filled.push([x,y]);
+        if(x>0)stack.push([x-1,y]);if(x<W-1)stack.push([x+1,y]);
+        if(y>0)stack.push([x,y-1]);if(y<H-1)stack.push([x,y+1]);
+      }
+      const paint=(x,y)=>{const i=(y*W+x)*4;d[i]=col[0];d[i+1]=col[1];d[i+2]=col[2];};
+      for(const [x,y] of filled)paint(x,y);
+      // BFS dilation through light pixels (depth R) to also repaint the
+      // white rounded arc/border line inside the navy bar, stopping at
+      // navy so letters/photo/QR are never touched.
+      const seen2=new Set(filled.map(([x,y])=>y*W+x));
+      let frontier=filled;
+      for(let step=0;step<R&&frontier.length;step++){
+        const next=[];
+        for(const [x,y] of frontier){
+          for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+            if(nx<0||ny<0||nx>=W||ny>=H)continue;
+            if(Math.abs(nx-sx)>bx||Math.abs(ny-sy)>by)continue;
+            const key=ny*W+nx;if(seen2.has(key))continue;seen2.add(key);
+            const i=key*4;
+            if(Math.min(d[i],d[i+1],d[i+2])>60){paint(nx,ny);next.push([nx,ny]);}
+          }
+        }
+        frontier=next;
+      }
+    }
+    octx.putImageData(img,0,0);
+  }
   function place(src){
     const out=document.createElement("canvas");out.width=W;out.height=H;
     const octx=out.getContext("2d");octx.fillStyle="white";octx.fillRect(0,0,W,H);
     octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality="high";
     octx.filter="contrast(1.02) saturate(1.02)";
     octx.drawImage(src,0,0,W,H);octx.filter="none"; // fill full size, no white padding
+    squareCorners(out); // rectangular corners, navy-filled, no white spaces
     sharpen(out);
     return out;
   }
