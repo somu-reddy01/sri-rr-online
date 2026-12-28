@@ -1,9 +1,9 @@
-const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],
+const MODES=[["DL","Convert DL"],["RCAUTO","RC Auto Detect"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
 ["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
-const MODE_HINTS={IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
+const MODE_HINTS={RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
@@ -20,7 +20,7 @@ const fileInput=$("f"),statusEl=$("s");
 const CATEGORIES=[
 {key:"aadhaar",icon:"🆔",name:"Aadhaar",desc:"Aadhaar PVC Card",price:"1 Point",modes:["AADHAAR"]},
 {key:"dl",icon:"🪪",name:"DL",desc:"Driving Licence",price:"1 Point",modes:["DL"]},
-{key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — 4 types",price:"1 Point",modes:["RC","RC2","RC3","RC4"]},
+{key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — Auto Detect + 4 types",price:"1 Point",modes:["RCAUTO","RC","RC2","RC3","RC4"]},
 {key:"abha",icon:"🏥",name:"ABHA",desc:"ABHA Card",price:"1 Point",modes:["ABHA"]},
 {key:"voter",icon:"🗳️",name:"Voter",desc:"Voter ID Card",price:"1 Point",modes:["VOTER"]},
 {key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
@@ -31,7 +31,7 @@ const CATEGORIES=[
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",
+const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
@@ -247,6 +247,10 @@ function trimWhite(c,pad){
   if(maxX<0)return c;
   return cropCanvas(c,minX-pad,minY-pad,maxX+1+pad,maxY+1+pad);
 }
+function transportBack(c){ // Transport RC back: trim white, crop empty bottom a little, enlarge to card
+  const t=trimWhite(c,0);
+  return cropCanvas(t,t.width*0.008,t.height*0.01,t.width*0.992,t.height*0.94);
+}
 function toCard(src){
   const out=document.createElement("canvas");out.width=1006;out.height=638;
   const ctx=out.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,1006,638);
@@ -455,6 +459,7 @@ async function convertMode(mode){
   if(mode==="SENIOR")return convertSenior();
   if(mode==="CGHS")return convertCghs();
   if(mode==="EHS")return convertEhs();
+  if(mode==="RCAUTO")return convertRcAuto();
   if(mode==="QR")return convertQr();
   if(mode==="AGE")return calcAge();
   const files=[...queues[mode]];
@@ -469,7 +474,7 @@ async function convertMode(mode){
       const pages=Math.min(2,pdf.numPages);
       for(let i=1;i<=pages;i++){
         const c=await renderPage(pdf,i,6);
-        parts.push(trimWhite(c,(mode==="RC"&&i===2)?20:0));
+        parts.push((mode==="RC"&&i===2)?transportBack(c):trimWhite(c,0));
       }
     }else{
       const c=await renderPage(pdf,1,4);let coords;
@@ -488,9 +493,106 @@ async function convertMode(mode){
   }
   return true;
 }
+// ---- RC Auto Detect (28 Dec 2026): one upload, PDF type auto-detected ----
+// Types: RC = Form 23 paper (front top / back bottom, 1 page) OR Transport
+// (2 pages, front page 1 / back page 2); RC2 = landscape side-by-side;
+// RC3 = single page front top / back bottom; RC4 = portrait side-by-side top.
+const RC_AUTO_LABELS={RC:"RC",RC_TRANSPORT:"Transport RC",RC2:"RC Side by Side",
+  RC3:"RC Single Page Type",RC4:"RC Side by Side Type Two"};
+async function detectRcType(pdf){
+  if(pdf.numPages>=2)return "RC_TRANSPORT";
+  const page=await pdf.getPage(1);
+  const vp=page.getViewport({scale:1});
+  if(vp.width>vp.height)return "RC2"; // landscape A4, front left / back right
+  let items=[];
+  try{items=(await page.getTextContent()).items||[];}catch(e){}
+  const norm=s=>String(s||"").toLowerCase().replace(/\s+/g," ");
+  const allText=norm(items.map(i=>i.str).join(" "));
+  if(items.length>=10){
+    if(allText.includes("certificate of registration(form 23)")||
+       (allText.includes("government of")&&!allText.includes("indian union")))
+      return "RC"; // Form 23 paper RC
+    for(const it of items){
+      if(!/vehicle\s*class/i.test(it.str||"")||!it.transform)continue;
+      const x=it.transform[4]/vp.width;
+      const yTop=1-(it.transform[5]+(it.height||0))/vp.height;
+      if(x>0.5&&yTop<0.35)return "RC4"; // back card right side, top band
+      if(yTop>0.4)return "RC3"; // back card below front
+    }
+  }
+  // Scanned / no-text fallback: ink layout of a small render
+  const c=await renderPage(pdf,1,1.5);
+  const ctx=c.getContext("2d");
+  const d=ctx.getImageData(0,0,c.width,c.height).data;
+  const inkIn=(x1,y1,x2,y2)=>{
+    let ink=0,total=0;
+    const xa=Math.round(c.width*x1),xb=Math.round(c.width*x2);
+    const ya=Math.round(c.height*y1),yb=Math.round(c.height*y2);
+    for(let y=ya;y<yb;y+=2)for(let x=xa;x<xb;x+=2){
+      const i=(y*c.width+x)*4;total++;
+      if(d[i]<210||d[i+1]<210||d[i+2]<210)ink++;
+    }
+    return total?ink/total:0;
+  };
+  let minX=c.width,maxX=-1;
+  for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2){
+    const i=(y*c.width+x)*4;
+    if(d[i]<210||d[i+1]<210||d[i+2]<210){if(x<minX)minX=x;if(x>maxX)maxX=x;}
+  }
+  const topRight=inkIn(0.52,0.05,0.94,0.28),bottom=inkIn(0.05,0.45,0.95,0.88);
+  if(topRight>0.02&&bottom<0.005)return "RC4";
+  if(bottom>0.02){
+    const inkW=maxX>=0?(maxX-minX)/c.width:1,inkL=maxX>=0?minX/c.width:0;
+    return (inkW<0.68&&inkL>0.15)?"RC":"RC3"; // Form 23 boxes are narrower
+  }
+  return null;
+}
+async function convertRcAuto(){
+  previewMode="RCAUTO";
+  const files=[...queues.RCAUTO];
+  if(!files.length){statusEl.textContent="Choose File first for RC Auto Detect";return false;}
+  let lastLabel="";
+  for(const file of files){
+    statusEl.textContent="RC type detect chestunnanu: "+file.name+" ...";
+    const data=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
+    const type=await detectRcType(pdf);
+    if(!type){
+      if(pdf.destroy)await pdf.destroy();
+      throw new Error(file.name+": RC type detect avvaledu buddie. Kindha unna old RC converters lo okati try cheyyi. Points deduct avvaledu.");
+    }
+    lastLabel=RC_AUTO_LABELS[type];
+    statusEl.textContent="Detected: "+lastLabel+" — converting "+file.name+" ...";
+    let parts=[];
+    if(type==="RC_TRANSPORT"){
+      for(let i=1;i<=2;i++){
+        const c=await renderPage(pdf,i,6);
+        parts.push(i===2?transportBack(c):trimWhite(c,0));
+      }
+    }else if(type==="RC"){
+      const c=await renderPage(pdf,1,6);
+      parts=[[0.175,0.085,0.772,0.353],[0.175,0.392,0.772,0.597]]
+        .map(b=>cropCanvas(c,c.width*b[0],c.height*b[1],c.width*b[2],c.height*b[3]));
+    }else{
+      const c=await renderPage(pdf,1,4);let coords;
+      if(type==="RC2")coords=[[0,0,c.width*0.215,c.height*0.19],[c.width*0.498,0,c.width*0.715,c.height*0.19]];
+      else if(type==="RC3")coords=[[c.width*0.115,c.height*0.091,c.width*0.876,c.height*0.452],[c.width*0.115,c.height*0.482,c.width*0.876,c.height*0.843]];
+      else coords=[[c.width*0.065,c.height*0.079,c.width*0.477,c.height*0.263],[c.width*0.522,c.height*0.079,c.width*0.934,c.height*0.263]];
+      parts=coords.map(b=>cropCanvas(c,b[0],b[1],b[2],b[3]));
+    }
+    const cards=parts.map(toCard); // generate fully BEFORE charging
+    await chargeOne("RCAUTO"); // 1 point per PDF, only after successful generation
+    const base=file.name.replace(/\.pdf$/i,"");
+    for(let i=0;i<cards.length;i++)
+      await downloadCanvas(cards[i],base+(i===0?"_front.jpg":"_back.jpg"));
+    if(pdf.destroy)await pdf.destroy();
+    queues.RCAUTO=queues.RCAUTO.filter(x=>x!==file);renderLists();
+  }
+  return "Done! Detected: "+lastLabel;
+}
 async function convertOne(mode){
   if(busy)return;busy=true;
-  try{const ok=await convertMode(mode);if(ok)statusEl.textContent="Done! "+mode;}
+  try{const ok=await convertMode(mode);if(ok)statusEl.textContent=(typeof ok==="string")?ok:"Done! "+mode;}
   catch(e){console.error(e);statusEl.textContent=friendlyError(e);if(e.status===402)alert(e.message);}
   busy=false;
 }
