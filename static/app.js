@@ -2833,17 +2833,25 @@ function cpLayoutSizeText(st){
     (L.orient==="landscape"?"Landscape":"Portrait")+" A4";
 }
 function cpDrawTri(ctx,img,s0,s1,s2,d0,d1,d2){
+  // Affine source->dest: dest.x=a*x+c*y+e, dest.y=b*x+d*y+f.
+  // (Old coefficients mixed dest.x/dest.y -> triangular strips when
+  // image aspect != quad aspect or quad rotated.)
   const denom=(s1.y-s2.y)*(s0.x-s2.x)+(s2.x-s1.x)*(s0.y-s2.y);
   if(!denom)return;
-  const a=((s1.y-s2.y)*(d0.x-d2.x)+(s2.x-s1.x)*(d0.y-d2.y))/denom;
-  const b=((s2.y-s0.y)*(d0.x-d2.x)+(s0.x-s2.x)*(d0.y-d2.y))/denom;
-  const c=((s1.y-s2.y)*(d1.x-d2.x)+(s2.x-s1.x)*(d1.y-d2.y))/denom;
-  const d=((s2.y-s0.y)*(d1.x-d2.x)+(s0.x-s2.x)*(d1.y-d2.y))/denom;
-  const e=d2.x-a*s2.x-b*s2.y,f=d2.y-c*s2.x-d*s2.y;
+  const a=((s1.y-s2.y)*(d0.x-d2.x)+(s2.y-s0.y)*(d1.x-d2.x))/denom;
+  const c=((s2.x-s1.x)*(d0.x-d2.x)+(s0.x-s2.x)*(d1.x-d2.x))/denom;
+  const b=((s1.y-s2.y)*(d0.y-d2.y)+(s2.y-s0.y)*(d1.y-d2.y))/denom;
+  const d=((s2.x-s1.x)*(d0.y-d2.y)+(s0.x-s2.x)*(d1.y-d2.y))/denom;
+  const e=d2.x-a*s2.x-c*s2.y,f=d2.y-b*s2.x-d*s2.y;
+  // Clip triangle expanded 0.7px from centroid: mesh seams ravu.
+  const cx=(d0.x+d1.x+d2.x)/3,cy=(d0.y+d1.y+d2.y)/3;
+  const ex=p=>{const dx=p.x-cx,dy=p.y-cy,l=Math.hypot(dx,dy)||1;
+    return{x:p.x+dx/l*0.7,y:p.y+dy/l*0.7};};
+  const c0=ex(d0),c1=ex(d1),c2=ex(d2);
   ctx.save();
-  ctx.beginPath();ctx.moveTo(d0.x,d0.y);ctx.lineTo(d1.x,d1.y);
-  ctx.lineTo(d2.x,d2.y);ctx.closePath();ctx.clip();
-  ctx.transform(a,c,b,d,e,f);
+  ctx.beginPath();ctx.moveTo(c0.x,c0.y);ctx.lineTo(c1.x,c1.y);
+  ctx.lineTo(c2.x,c2.y);ctx.closePath();ctx.clip();
+  ctx.transform(a,b,c,d,e,f);
   ctx.drawImage(img,0,0);
   ctx.restore();
 }

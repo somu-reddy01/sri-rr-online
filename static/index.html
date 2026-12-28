@@ -284,6 +284,11 @@ html[data-theme="light"] #adminMsg,html[data-theme="light"] #pwMsg,html[data-the
 html[data-theme="light"] #ageResult .small{color:#3f546e!important}
 html[data-theme="light"] a{color:#1d4ed8!important}
 html[data-theme="light"] ::selection{background:#bfdbfe;color:#172033}
+.admin-top-btn{background:linear-gradient(90deg,#c9a227,#e6c65c)!important;color:#000!important;font-size:18px;font-weight:900;border:2px solid #ffe27a!important;box-shadow:0 0 14px rgba(230,198,92,.55);margin-bottom:10px}
+.admin-top-btn:hover{filter:brightness(1.08)}
+.admin-top-btn.active{background:linear-gradient(90deg,#e6c65c,#fff0a6)!important;color:#000!important}
+html[data-theme="light"] .admin-top-btn{background:linear-gradient(90deg,#facc15,#fde047)!important;color:#172033!important;border-color:#b45309!important}
+html[data-theme="light"] .admin-top-btn.active{background:#facc15!important;color:#172033!important}
 </style><script>(function(){try{var t=localStorage.getItem('sx-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();
 function sxApplyTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('sx-theme',t);}catch(e){}var b=document.getElementById('themeToggle');if(b){b.textContent=t==='light'?'🌙 Dark Mode':'☀️ Light Mode';b.setAttribute('aria-pressed',t==='light'?'true':'false');}}
 function toggleTheme(){sxApplyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
@@ -312,6 +317,8 @@ document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.do
 <div id="appBox" style="display:none">
  <div class="layout">
   <aside class="sidebar" id="sidebar">
+    <h4 id="adminNavHead" style="display:none">Admin</h4>
+    <button class="nav-btn admin-top-btn" id="adminNavBtn" data-sec="admin" style="display:none" onclick="showSection('admin',this)">👑 Admin Panel</button>
     <h4>Main Menu</h4>
     <button class="nav-btn active" data-sec="overview" onclick="showSection('overview',this)">🏠 Overview</button>
     <button class="nav-btn" data-sec="services" onclick="showCategories(this)">🛠️ All Services</button>
@@ -320,8 +327,6 @@ document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.do
     <h4>Wallet</h4>
     <button class="nav-btn" data-sec="transactions" onclick="showSection('transactions',this)">🧾 Transactions</button>
     <button class="nav-btn add-points-btn" data-sec="addpoints" aria-expanded="false" aria-controls="sec-addpoints" onclick="toggleQR()">➕ Add Points</button>
-    <h4 id="adminNavHead" style="display:none">Admin</h4>
-    <button class="nav-btn" id="adminNavBtn" data-sec="admin" style="display:none" onclick="showSection('admin',this)">👑 Admin Panel</button>
     <h4>Account</h4>
     <button class="nav-btn" data-sec="password" onclick="showSection('password',this)">🔑 Change Password</button>
     <button class="nav-btn" onclick="logout()">🚪 Logout</button>
@@ -425,5 +430,5 @@ document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.do
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261228a4portraitfree"></script>
+<script src="/static/app.js?v=20261228adminpaneltop"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>
