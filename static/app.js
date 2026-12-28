@@ -89,6 +89,7 @@ function showSection(name,btn){
   const sb=$("sidebar");if(sb)sb.classList.remove("open");
   window.scrollTo(0,0);
   if(name==="transactions"||name==="overview")loadMyTransactions();
+  if(name==="admin"||name==="addpoints")refreshPaymentQr();
 }
 function txRows(list,limit){
   const head="<tr><th>Time</th><th>Type</th><th>Service</th><th>Points</th><th>Balance</th><th>Note</th></tr>";
@@ -133,7 +134,7 @@ async function logout(){clearSessionFlag();await api("/api/logout",{}).catch(()=
 function enterApp(){
   $("loginBox").style.display="none";$("appBox").style.display="block";
   $("who").textContent=me.name||me.username;if($("whoHero"))$("whoHero").textContent=me.name||me.username;if($("whoRole"))$("whoRole").textContent=(me.role==="admin"?"👑 ADMIN":"RETAILER");showPoints(me.points);
-  loadMyTransactions();
+  loadMyTransactions();refreshPaymentQr();
   if(me.role==="admin"){$("adminBox").style.display="block";
     $("adminNavBtn").style.display="block";$("adminNavHead").style.display="block";loadAdmin();}
 }
@@ -153,10 +154,45 @@ function syncAddPointsButtons(open){
     if(nav)btn.classList.toggle("active",open);
   });
 }
+function refreshPaymentQr(){
+  const url="/api/payment-qr?v="+Date.now();
+  const img=$("paymentQrImg");if(img)img.src=url;
+  const cur=$("adminQrCurrent");if(cur)cur.src=url;
+}
 function toggleQR(){
   const sec=$("sec-addpoints");
   const open=!!(sec&&sec.classList.contains("active"));
+  if(!open)refreshPaymentQr(); // admin change chesina latest QR eh retailer ki kanipistundi
   showSection(open?"overview":"addpoints");
+}
+let adminQrDataUrl="";
+function previewAdminQr(input){
+  const f=input.files&&input.files[0];adminQrDataUrl="";
+  const msg=$("adminQrMsg");
+  if(!f)return;
+  if(!/^image\/(png|jpeg|webp)$/.test(f.type)){msg.textContent="JPG, PNG leda WebP image matrame select cheyyandi";input.value="";return;}
+  if(f.size>3*1024*1024){msg.textContent="QR image maximum 3 MB matrame";input.value="";return;}
+  const r=new FileReader();
+  r.onload=()=>{adminQrDataUrl=String(r.result||"");
+    $("adminQrPreview").src=adminQrDataUrl;$("adminQrPreviewWrap").style.display="block";
+    msg.textContent="Preview ready — QR Live Cheyyi click cheyyandi";};
+  r.onerror=()=>{msg.textContent="Image read avvaledu, malli try cheyyandi";};
+  r.readAsDataURL(f);
+}
+async function uploadAdminQr(){
+  const msg=$("adminQrMsg");
+  if(!adminQrDataUrl){msg.textContent="Mundu kotha QR image select cheyyandi";return;}
+  try{await api("/api/admin/payment-qr",{image_data_url:adminQrDataUrl});
+    adminQrDataUrl="";$("adminQrFile").value="";$("adminQrPreviewWrap").style.display="none";
+    refreshPaymentQr();msg.textContent="✅ QR live ayindi — retailer Add Points lo ippudu ee QR eh kanipistundi";
+  }catch(e){msg.textContent=e.message;}
+}
+async function resetAdminQr(){
+  const msg=$("adminQrMsg");
+  try{await api("/api/admin/payment-qr/reset",{});
+    adminQrDataUrl="";$("adminQrFile").value="";$("adminQrPreviewWrap").style.display="none";
+    refreshPaymentQr();msg.textContent="✅ Old default QR live ayindi";
+  }catch(e){msg.textContent=e.message;}
 }
 async function changePassword(){
   try{await api("/api/change-password",{old_password:$("oldPw").value,new_password:$("newPw").value});

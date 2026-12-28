@@ -257,7 +257,7 @@ a{color:#ffd166!important}
       <div id="qrBox" class="card">
         <h3>Scan &amp; Pay, then contact Mr. Reddy Garu (77999 03222) to add points</h3>
         <div role="alert" style="background:#fff200;color:#d50000;border:3px solid #d50000;border-radius:12px;padding:12px 10px;margin:12px 0;font-weight:900;font-size:20px;line-height:1.35">⚠️ ALERT: Minimum 200 Points<br>Maximum 500 Points Only<br><span style="font-size:17px">For a Single Transaction</span><div style="font-size:15px;margin-top:6px">Okka transaction lo 200 points kanna takkuva, 500 points kanna ekkuva add cheyyabadavu.</div></div>
-        <img src="/static/qr.jpg" style="width:260px;max-width:90%" alt="Payment QR">
+        <img id="paymentQrImg" src="/api/payment-qr" onerror="this.onerror=null;this.src='/static/qr.jpg'" style="width:260px;max-width:90%" alt="Payment QR">
         <div class="small" style="color:var(--muted)">Points are added only by admin after payment.</div>
         <button class="btn" style="margin-top:14px;background:#333" onclick="toggleQR()">✖ Close QR</button>
       </div>
@@ -273,6 +273,14 @@ a{color:#ffd166!important}
         <input id="rPoints" type="number" placeholder="Opening points" style="width:150px;margin:4px">
         <button class="btn" style="background:var(--green)" onclick="createRetailer()">Create Retailer</button>
         <div id="adminMsg"></div>
+        <h3>🔳 Payment QR Code Change</h3>
+        <div class="small" style="color:var(--muted)">Kotha QR upload chesi <b>QR Live Cheyyi</b> click chesthe, retailer Add Points lo ade QR display avuthundi. JPG / PNG / WebP, maximum 3 MB.</div>
+        <div style="margin:10px 0"><div class="small">Current Live QR:</div><img id="adminQrCurrent" src="/api/payment-qr" onerror="this.onerror=null;this.src='/static/qr.jpg'" style="width:180px;max-width:80%;background:#fff;padding:6px;border-radius:10px" alt="Current Payment QR"></div>
+        <input id="adminQrFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="previewAdminQr(this)" style="margin:6px 0">
+        <div id="adminQrPreviewWrap" style="display:none;margin:8px 0"><div class="small">New QR Preview:</div><img id="adminQrPreview" style="width:180px;max-width:80%;background:#fff;padding:6px;border-radius:10px" alt="New QR Preview"></div>
+        <div><button class="btn" style="background:var(--green)" onclick="uploadAdminQr()">✅ QR Live Cheyyi</button>
+        <button class="btn" style="background:#333" onclick="resetAdminQr()">Old Default QR</button></div>
+        <div id="adminQrMsg" style="margin:8px 0;font-weight:bold"></div>
         <h3>Retailers</h3>
         <div style="overflow-x:auto"><table id="retailerTable"></table></div>
         <h3>Recent Transactions</h3>
@@ -294,5 +302,5 @@ a{color:#ffd166!important}
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261228pointsalert"></script>
+<script src="/static/app.js?v=20261228adminqr"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>
