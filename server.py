@@ -5,7 +5,7 @@ Run:  python3 server.py        (PORT env var, default 8000)
 Admin is created on first run from ADMIN_USERNAME / ADMIN_PASSWORD
 (defaults: admin / admin123 -- change before going live, see README).
 """
-import hashlib, hmac, json, os, secrets, sqlite3, time
+import base64, binascii, hashlib, hmac, json, os, re, secrets, sqlite3, struct, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlparse
@@ -55,6 +55,9 @@ def init_db():
     CREATE TABLE IF NOT EXISTS sessions(
       token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
       expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS settings(
+      key TEXT PRIMARY KEY, value BLOB, content_type TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS transactions(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
@@ -79,6 +82,58 @@ def public_user(r):
             "active": bool(r["active"])}
 
 
+
+QR_MAX_BYTES = 3 * 1024 * 1024
+
+def _image_info(data):
+    """Return (content_type,width,height) for PNG/JPEG/WebP, else None. Magic bytes + header dims only."""
+    if len(data) < 32: return None
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        w,h = struct.unpack(">II", data[16:24]); return ("image/png",w,h)
+    if data[:3] == b"\xff\xd8\xff":
+        i=2
+        while i+9 < len(data):
+            if data[i] != 0xFF: i+=1; continue
+            marker=data[i+1]
+            if marker in (0xD8,0x01) or 0xD0 <= marker <= 0xD7: i+=2; continue
+            if i+4 > len(data): break
+            seg=struct.unpack(">H", data[i+2:i+4])[0]
+            if seg < 2: break
+            if marker in (0xC0,0xC1,0xC2,0xC3,0xC5,0xC6,0xC7,0xC9,0xCA,0xCB,0xCD,0xCE,0xCF):
+                if i+9 <= len(data):
+                    h,w=struct.unpack(">HH", data[i+5:i+9]); return ("image/jpeg",w,h)
+                break
+            i += 2+seg
+        return None
+    if data[:4]==b"RIFF" and data[8:12]==b"WEBP":
+        kind=data[12:16]
+        try:
+            if kind==b"VP8X" and len(data)>=30:
+                w=1+int.from_bytes(data[24:27],"little"); h=1+int.from_bytes(data[27:30],"little")
+                return ("image/webp",w,h)
+            if kind==b"VP8L" and len(data)>=25:
+                b=data[21:25]; w=1+(((b[1]&0x3F)<<8)|b[0]); h=1+(((b[3]&0x0F)<<10)|(b[2]<<2)|((b[1]&0xC0)>>6))
+                return ("image/webp",w,h)
+            if kind==b"VP8 " and len(data)>=30:
+                w=struct.unpack("<H",data[26:28])[0]&0x3FFF; h=struct.unpack("<H",data[28:30])[0]&0x3FFF
+                return ("image/webp",w,h)
+        except Exception: return None
+    return None
+
+def validate_qr_image(data_url):
+    m=re.fullmatch(r"data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)", str(data_url or ""))
+    if not m: raise ValueError("QR image JPG, PNG leda WebP matrame upload cheyyandi")
+    try: data=base64.b64decode(re.sub(r"\s","",m.group(2)), validate=True)
+    except (binascii.Error,ValueError): raise ValueError("QR image correct ga ledu, malli upload cheyyandi")
+    if len(data) < 256: raise ValueError("QR image chala chinna ga undi")
+    if len(data) > QR_MAX_BYTES: raise ValueError("QR image maximum 3 MB matrame")
+    info=_image_info(data)
+    if not info or info[0] != m.group(1): raise ValueError("QR image JPG, PNG leda WebP correct file upload cheyyandi")
+    _,w,h=info
+    if w < 100 or h < 100 or w > 4000 or h > 4000 or not (0.25 <= w/h <= 4):
+        raise ValueError("QR image size correct ga ledu (minimum 100x100)")
+    return data, info[0]
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "SriRR/1.0"
 
@@ -96,9 +151,17 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self):
+    def send_bytes(self, data, ctype):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers(); self.wfile.write(data)
+
+    def read_json(self, limit=100_000):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > 100_000:
+        if n > limit:
             raise ValueError("body too large")
         return json.loads(self.rfile.read(n) or b"{}")
 
@@ -135,6 +198,19 @@ class Handler(BaseHTTPRequestHandler):
             if ext in types:
                 return self.serve_file(os.path.join(STATIC, name), types[ext])
             return self.send_json({"error": "not found"}, 404)
+        if path == "/api/payment-qr":
+            con = db(); user = self.require(con)
+            if user:
+                row = con.execute("SELECT value,content_type FROM settings WHERE key='payment_qr'").fetchone()
+                if row and row["value"]:
+                    self.send_bytes(bytes(row["value"]), row["content_type"] or "image/jpeg")
+                else:
+                    fallback = os.path.join(STATIC, "qr.jpg")
+                    if os.path.isfile(fallback):
+                        self.send_bytes(open(fallback,"rb").read(), "image/jpeg")
+                    else:
+                        self.send_json({"error": "QR not set"}, 404)
+            con.close(); return
         if path == "/api/me":
             con = db(); user = self.require(con)
             if user: self.send_json({"user": public_user(user)})
@@ -192,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            body = self.read_json()
+            body = self.read_json(4_500_000 if path == "/api/admin/payment-qr" else 100_000)
         except Exception:
             return self.send_json({"error": "bad request"}, 400)
         con = db()
@@ -220,6 +296,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True})
             if path == "/api/convert/charge":
                 return self.charge(con, body)
+            if path == "/api/admin/payment-qr":
+                return self.set_payment_qr(con, body)
+            if path == "/api/admin/payment-qr/reset":
+                if not self.require(con, "admin"): return
+                con.execute("DELETE FROM settings WHERE key='payment_qr'"); con.commit()
+                return self.send_json({"ok": True, "reset": True})
             if path == "/api/admin/retailers":
                 return self.create_retailer(con, body)
             parts = path.strip("/").split("/")
@@ -272,6 +354,19 @@ class Handler(BaseHTTPRequestHandler):
             (user["id"], balance, mode, int(time.time())))
         con.commit()
         self.send_json({"ok": True, "points": balance})
+
+    def set_payment_qr(self, con, body):
+        if not self.require(con, "admin"): return
+        try:
+            data, ctype = validate_qr_image(body.get("image_data_url"))
+        except ValueError as e:
+            return self.send_json({"error": str(e)}, 400)
+        con.execute(
+            "INSERT INTO settings(key,value,content_type,updated_at) VALUES('payment_qr',?,?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value,content_type=excluded.content_type,updated_at=excluded.updated_at",
+            (data, ctype, int(time.time())))
+        con.commit()
+        self.send_json({"ok": True, "live": True, "content_type": ctype, "bytes": len(data)})
 
     def create_retailer(self, con, body):
         if not self.require(con, "admin"): return
