@@ -109,18 +109,22 @@ async function api(path,body){
 function showPoints(p){$("pts").textContent=p;if($("statPoints"))$("statPoints").textContent=p;
   $("low").style.display=(me&&me.role==="retailer"&&p<=10)?"block":"none";}
 let loginInProgress=false;
+const SESSION_FLAG="smartxerox_explicit_login";
+function setSessionFlag(){try{sessionStorage.setItem(SESSION_FLAG,"1");}catch(e){}}
+function hasSessionFlag(){try{return sessionStorage.getItem(SESSION_FLAG)==="1";}catch(e){return false;}}
+function clearSessionFlag(){try{sessionStorage.removeItem(SESSION_FLAG);}catch(e){}}
 async function login(explicit){
   if(explicit!==true||loginInProgress)return; // typing/autofill never logs in; only Login click or Enter
   loginInProgress=true;
   try{const d=await api("/api/login",{username:$("username").value.trim(),password:$("password").value});
-    me=d.user;enterApp();
+    me=d.user;setSessionFlag();enterApp();
   }catch(e){$("loginError").textContent=e.message;}
   finally{loginInProgress=false;}
 }
 ["username","password"].forEach(id=>{const el=$(id);if(el)el.addEventListener("keydown",e=>{
   if(e.key==="Enter"){e.preventDefault();login(true);}
 });});
-async function logout(){await api("/api/logout",{}).catch(()=>{});location.reload();}
+async function logout(){clearSessionFlag();await api("/api/logout",{}).catch(()=>{});location.reload();}
 function enterApp(){
   $("loginBox").style.display="none";$("appBox").style.display="block";
   $("who").textContent=me.name||me.username;if($("whoHero"))$("whoHero").textContent=me.name||me.username;if($("whoRole"))$("whoRole").textContent=(me.role==="admin"?"👑 ADMIN":"RETAILER");showPoints(me.points);
@@ -2286,4 +2290,9 @@ function calcAge(){
   return true;
 }
 
-// No automatic session restore: login page stays until user clicks Login or presses Enter.
+// Refresh restore only after explicit Login click/Enter in this tab.
+// sessionStorage survives refresh, but tab close clears it, so a new tab/open shows login page.
+// Typing/autofill never logs in.
+if(hasSessionFlag()){
+  api("/api/me").then(d=>{me=d.user;enterApp();}).catch(()=>{clearSessionFlag();});
+}
