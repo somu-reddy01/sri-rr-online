@@ -194,7 +194,7 @@ html[data-theme="light"] .nav-btn{color:#ffffff!important}
 html[data-theme="light"] .nav-btn:hover{background:rgba(255,255,255,.22)}
 html[data-theme="light"] .nav-btn.active{background:#facc15!important;color:#172033!important}
 html[data-theme="light"] .btn{background:linear-gradient(90deg,#2563eb,#0891b2);color:#fff}
-html[data-theme="light"] .convert,html[data-theme="light"] .convert-all{background:linear-gradient(90deg,#16a34a,#059669);color:#fff}
+html[data-theme="light"] .convert,html[data-theme="light"] .convert-all{background:linear-gradient(90deg,#15803d,#047857);color:#fff}
 html[data-theme="light"] .choose{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
 html[data-theme="light"] .add{background:#ffedd5;color:#9a3412;border-color:#fdba74}
 html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#fff!important;color:#172033!important;border-color:#93c5fd}
@@ -220,6 +220,70 @@ html[data-theme="light"] a{color:#1d4ed8!important}
 html[data-theme="light"] .brand-footer{background:#fff7ed;color:#172033;border-top-color:#f59e0b}
 html[data-theme="light"] .brand-footer .title{color:#172033!important}
 html[data-theme="light"] .brand-footer .title .gold{color:#d97706}
+
+/* LIGHT MODE TEXT VISIBILITY FIX — every screen (dark mode above unchanged).
+   Root cause: the dark-theme cream rule (body,.card,td,.nav-btn{color:#fff8e6!important})
+   beat the light table rule, so transaction rows were cream on white. */
+html[data-theme="light"]{color-scheme:light;--navy:#1d4ed8;--navy2:#1e40af;--blue:#2563eb;--green:#16a34a;--saffron:#ea580c;--bg:#e3f2fd;--card:#ffffff;--text:#172033;--muted:#475569;--border:#bfdbfe}
+html[data-theme="light"] body,html[data-theme="light"] .main,html[data-theme="light"] .card,html[data-theme="light"] .topbar,html[data-theme="light"] .stat,html[data-theme="light"] .cat-card,html[data-theme="light"] .svc,html[data-theme="light"] .section,html[data-theme="light"] #loginBox,html[data-theme="light"] .brand-footer{color:#172033!important}
+/* generic text inside light surfaces: paragraphs, labels, hints, list/table text */
+html[data-theme="light"] .main :where(p,div,span,label,li,td,small,strong,b),
+html[data-theme="light"] #loginBox :where(p,div,span,label,small,strong,b),
+html[data-theme="light"] .brand-footer :where(p,div,span,small,strong,b){color:#172033!important}
+/* headings + status stay blue */
+html[data-theme="light"] :where(h1,h2,h3,h4,.cat-title,.svc-head h2,.svc h3,.cat-card h3,.stat .num,#s,.retailer-hero .hero-name){color:#1d4ed8!important}
+html[data-theme="light"] #s{color:#1e40af!important}
+/* muted / hint text: dark slate, never cream */
+html[data-theme="light"] :where(.small,.stat .lbl,.file-list,.cat-card .small,.svc .small,.svc>div,.output-preview){color:#3f546e!important}
+html[data-theme="light"] .svc label,html[data-theme="light"] label{color:#172033!important}
+html[data-theme="light"] .output-preview,html[data-theme="light"] .output-preview div{color:#172033!important}
+/* tables: dark row text on white, white header text on blue, zebra rows */
+html[data-theme="light"] table{background:#ffffff!important;color:#172033!important}
+html[data-theme="light"] td:not([style]){color:#172033!important;background:transparent}
+html[data-theme="light"] tbody tr:nth-child(even) td:not([style]){background:#eff6ff}
+html[data-theme="light"] th{background:#2563eb!important;color:#ffffff!important}
+html[data-theme="light"] td,html[data-theme="light"] th{border-color:#bfdbfe!important}
+html[data-theme="light"] td button{background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+/* inputs / selects / textarea / placeholders / options */
+html[data-theme="light"] input,html[data-theme="light"] select,html[data-theme="light"] textarea{background:#ffffff!important;color:#172033!important;border:1px solid #7aa7e8!important;accent-color:#2563eb}
+html[data-theme="light"] input::placeholder,html[data-theme="light"] textarea::placeholder{color:#5b6b82!important;opacity:1}
+html[data-theme="light"] select option{background:#ffffff;color:#172033}
+html[data-theme="light"] input:disabled,html[data-theme="light"] select:disabled,html[data-theme="light"] textarea:disabled{background:#eef2f7!important;color:#475569!important;opacity:1}
+html[data-theme="light"] input[type="range"]{background:transparent!important;border:none!important}
+html[data-theme="light"] input[type="file"]::file-selector-button{background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+html[data-theme="light"] :where(input,select,textarea,button,a):focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+/* buttons keep readable text on their coloured backgrounds */
+html[data-theme="light"] .btn,html[data-theme="light"] .convert,html[data-theme="light"] .convert-all,html[data-theme="light"] .pw-toggle,html[data-theme="light"] .back-btn,html[data-theme="light"] #hamburger{color:#ffffff!important}
+html[data-theme="light"] .btn span,html[data-theme="light"] .convert span,html[data-theme="light"] button span{color:inherit!important}
+html[data-theme="light"] .choose{color:#1e40af!important}
+html[data-theme="light"] .add{color:#9a3412!important}
+html[data-theme="light"] button:disabled{opacity:.65}
+/* sidebar / topbar badges / notes / alerts keep their contrast */
+html[data-theme="light"] .nav-btn{color:#ffffff!important}
+html[data-theme="light"] .nav-btn.active{color:#172033!important}
+html[data-theme="light"] .sidebar h4{color:#fef08a!important}
+html[data-theme="light"] .pts-badge,html[data-theme="light"] .pts-badge b{color:#ffffff!important}
+html[data-theme="light"] .pts-badge b{color:#ffd166!important}
+html[data-theme="light"] .retailer-badge{color:#172033!important}
+html[data-theme="light"] .role-badge{color:#b45309!important}
+html[data-theme="light"] .who-label{color:#172033!important}
+html[data-theme="light"] .note-track{color:#854d0e!important}
+html[data-theme="light"] #low .note-track{color:#d50000!important}
+html[data-theme="light"] [role="alert"],html[data-theme="light"] [role="alert"] :where(div,span){color:#b91c1c!important}
+html[data-theme="light"] .cat-card .price{color:#15803d!important}
+html[data-theme="light"] .retailer-hero .hero-caption,html[data-theme="light"] .product-line,html[data-theme="light"] .login-caption,html[data-theme="light"] .brand-caption{color:#172033!important}
+html[data-theme="light"] .product-line b{color:#b45309!important}
+html[data-theme="light"] .contact-line{color:#c2410c!important}
+html[data-theme="light"] .brand-caption .gold,html[data-theme="light"] .login-caption .gold,html[data-theme="light"] .retailer-hero .hero-caption .gold,html[data-theme="light"] .brand-footer .title .gold{color:#b45309!important}
+html[data-theme="light"] .banner-phone{color:#047857!important}
+html[data-theme="light"] .banner-phone small{color:#334155!important}
+html[data-theme="light"] .brand-footer .title{color:#172033!important}
+/* messages / results */
+html[data-theme="light"] #loginError{color:#b91c1c!important;font-weight:700}
+html[data-theme="light"] #adminMsg,html[data-theme="light"] #pwMsg,html[data-theme="light"] #adminQrMsg,html[data-theme="light"] #ageResult{color:#172033!important;font-weight:700}
+html[data-theme="light"] #ageResult .small{color:#3f546e!important}
+html[data-theme="light"] a{color:#1d4ed8!important}
+html[data-theme="light"] ::selection{background:#bfdbfe;color:#172033}
 </style><script>(function(){try{var t=localStorage.getItem('sx-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();
 function sxApplyTheme(t){document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('sx-theme',t);}catch(e){}var b=document.getElementById('themeToggle');if(b){b.textContent=t==='light'?'🌙 Dark Mode':'☀️ Light Mode';b.setAttribute('aria-pressed',t==='light'?'true':'false');}}
 function toggleTheme(){sxApplyTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light');}
@@ -361,5 +425,5 @@ document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.do
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261228lightdark"></script>
+<script src="/static/app.js?v=20261228a4portraitfree"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>

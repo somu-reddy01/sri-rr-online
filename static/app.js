@@ -2770,15 +2770,30 @@ function cpGenerateDocPreview(side){
   const src=cpRotateCanvas(base,(st.rot||0)+(st.fine||0));
   const card=cpWarpDoc(src,st,1100);
   st.docAspect=card.width/card.height;
-  if(st.layout){ // crop corners marchithe layout aspect kuda sync cheyyi
-    const L=st.layout,pg=cpPageMM(L.orient);
-    L.aspect=st.docAspect;
-    const cy=L.y+L.h/2;L.h=(L.w*pg.w/st.docAspect)/pg.h;L.y=cy-L.h/2;
+  if(st.layout){ // user set chesina quad alage, aspect matrame update
+    st.layout.aspect=st.docAspect;
     cpLayoutClamp(st);
   }
   try{st.docUrl=card.toDataURL("image/jpeg",0.92);}catch(e){st.docUrl=st.previewUrl||st.url;}
 }
 function cpPageMM(orient){return orient==="landscape"?{w:297,h:210}:{w:210,h:297};}
+// Layout quad = 4 corners (TL,TR,BR,BL) as fractions of the A4 page.
+// Prathi corner / side individual ga any direction drag cheyachu;
+// preview lo kanipinchina quad eh output A4 lo exact ga render avuthundi.
+function cpLayoutQuadFromRect(L){
+  const pg=cpPageMM(L.orient);
+  const cx=(L.x+L.w/2)*pg.w,cy=(L.y+L.h/2)*pg.h;
+  const hw=L.w*pg.w/2,hh=L.h*pg.h/2;
+  const r=(L.angle||0)*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+  return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([dx,dy])=>({
+    x:(cx+dx*cos-dy*sin)/pg.w,y:(cy+dx*sin+dy*cos)/pg.h}));
+}
+function cpLayoutSyncRect(st){
+  const L=st.layout;if(!L||!L.quad)return;
+  const xs=L.quad.map(p=>p.x),ys=L.quad.map(p=>p.y);
+  L.x=Math.min(...xs);L.y=Math.min(...ys);
+  L.w=Math.max(...xs)-L.x;L.h=Math.max(...ys)-L.y;
+}
 function cpLayoutInit(side,aspectOverride){
   const st=cardPhoto[side];if(!st)return null;
   if(st.layout)return st.layout;
@@ -2790,31 +2805,26 @@ function cpLayoutInit(side,aspectOverride){
     const qh=(Math.hypot(q[3].x-q[0].x,q[3].y-q[0].y)+Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y))/2;
     aspect=Math.min(2.2,Math.max(0.45,qw/Math.max(qh,1)));
   }
-  st.layout={orient:aspect>=1?"landscape":"portrait",x:0.03,y:0.03,w:0.94,h:0.94,
-             angle:0,keepAspect:true,aspect};
+  // Single page preview eppudu Portrait A4 lone start avuthundi.
+  st.layout={orient:"portrait",x:0.03,y:0.03,w:0.94,h:0.94,
+             angle:0,fineVal:0,keepAspect:false,aspect,quad:null};
   cpLayoutFitBox(st);
   return st.layout;
 }
 function cpLayoutFitBox(st){
   const L=st.layout,pg=cpPageMM(L.orient),asp=L.aspect||1;
-  const r=(L.angle||0)*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
-  const Wmm=Math.min(0.94*pg.w/(c+sn/asp),0.94*pg.h/(sn+c/asp));
+  const Wmm=Math.min(0.94*pg.w,0.94*pg.h*asp);
   const Hmm=Wmm/asp;
-  L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(1-L.w)/2;L.y=(1-L.h)/2;
+  L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(1-L.w)/2;L.y=(1-L.h)/2;L.angle=0;L.fineVal=0;
+  L.quad=cpLayoutQuadFromRect(L);
+  cpLayoutSyncRect(st);
 }
 function cpLayoutClamp(st){
-  const L=st.layout,pg=cpPageMM(L.orient);
-  let Wmm=L.w*pg.w,Hmm=L.h*pg.h;
-  Wmm=Math.min(pg.w,Math.max(25,Wmm));Hmm=Math.min(pg.h,Math.max(25,Hmm));
-  const r=(L.angle||0)*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
-  let bw=Wmm*c+Hmm*sn,bh=Wmm*sn+Hmm*c;
-  if(bw>pg.w||bh>pg.h){
-    const k=Math.min(pg.w/bw,pg.h/bh);Wmm*=k;Hmm*=k;bw*=k;bh*=k;
-  }
-  let cx=(L.x+L.w/2)*pg.w,cy=(L.y+L.h/2)*pg.h;
-  cx=Math.min(pg.w-bw/2,Math.max(bw/2,cx));
-  cy=Math.min(pg.h-bh/2,Math.max(bh/2,cy));
-  L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(cx-Wmm/2)/pg.w;L.y=(cy-Hmm/2)/pg.h;
+  const L=st.layout;if(!L)return;
+  if(!L.quad)L.quad=cpLayoutQuadFromRect(L);
+  L.quad=L.quad.map(p=>({x:Math.min(1,Math.max(0,p.x)),
+                         y:Math.min(1,Math.max(0,p.y))}));
+  cpLayoutSyncRect(st);
 }
 function cpLayoutSizeText(st){
   const L=st.layout,pg=cpPageMM(L.orient);
@@ -2822,17 +2832,75 @@ function cpLayoutSizeText(st){
     " cm ("+Math.round(L.w*100)+"% x "+Math.round(L.h*100)+"% of A4) • "+
     (L.orient==="landscape"?"Landscape":"Portrait")+" A4";
 }
+function cpDrawTri(ctx,img,s0,s1,s2,d0,d1,d2){
+  const denom=(s1.y-s2.y)*(s0.x-s2.x)+(s2.x-s1.x)*(s0.y-s2.y);
+  if(!denom)return;
+  const a=((s1.y-s2.y)*(d0.x-d2.x)+(s2.x-s1.x)*(d0.y-d2.y))/denom;
+  const b=((s2.y-s0.y)*(d0.x-d2.x)+(s0.x-s2.x)*(d0.y-d2.y))/denom;
+  const c=((s1.y-s2.y)*(d1.x-d2.x)+(s2.x-s1.x)*(d1.y-d2.y))/denom;
+  const d=((s2.y-s0.y)*(d1.x-d2.x)+(s0.x-s2.x)*(d1.y-d2.y))/denom;
+  const e=d2.x-a*s2.x-b*s2.y,f=d2.y-c*s2.x-d*s2.y;
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(d0.x,d0.y);ctx.lineTo(d1.x,d1.y);
+  ctx.lineTo(d2.x,d2.y);ctx.closePath();ctx.clip();
+  ctx.transform(a,c,b,d,e,f);
+  ctx.drawImage(img,0,0);
+  ctx.restore();
+}
+function cpDrawWarpedQuad(ctx,img,quad,grid){
+  // Bilinear mesh warp: free-drag chesina quad shape ki image exact ga
+  // stretch avuthundi, preview = output.
+  const iw=img.width||img.naturalWidth,ih=img.height||img.naturalHeight;
+  if(!iw||!ih)return;
+  const g=grid||14;
+  const dst=(u,v)=>{
+    const top={x:quad[0].x+(quad[1].x-quad[0].x)*u,
+               y:quad[0].y+(quad[1].y-quad[0].y)*u};
+    const bot={x:quad[3].x+(quad[2].x-quad[3].x)*u,
+               y:quad[3].y+(quad[2].y-quad[3].y)*u};
+    return{x:top.x+(bot.x-top.x)*v,y:top.y+(bot.y-top.y)*v};
+  };
+  for(let j=0;j<g;j++)for(let i=0;i<g;i++){
+    const u0=i/g,u1=(i+1)/g,v0=j/g,v1=(j+1)/g;
+    const s00={x:u0*iw,y:v0*ih},s10={x:u1*iw,y:v0*ih};
+    const s11={x:u1*iw,y:v1*ih},s01={x:u0*iw,y:v1*ih};
+    const d00=dst(u0,v0),d10=dst(u1,v0),d11=dst(u1,v1),d01=dst(u0,v1);
+    cpDrawTri(ctx,img,s00,s10,s11,d00,d10,d11);
+    cpDrawTri(ctx,img,s00,s11,s01,d00,d11,d01);
+  }
+}
+function cpDrawA4Preview(side){
+  const st=cardPhoto[side];if(!st||!st.layout||!st._a4canvas)return;
+  const cv=st._a4canvas,ctx=cv.getContext("2d"),L=st.layout;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+  const quadPx=L.quad.map(p=>({x:p.x*cv.width,y:p.y*cv.height}));
+  if(st._a4img&&st._a4img.complete&&st._a4img.naturalWidth){
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+    cpDrawWarpedQuad(ctx,st._a4img,quadPx,12);
+  }
+  ctx.strokeStyle="#ffc107";ctx.lineWidth=3;ctx.setLineDash([10,7]);
+  ctx.beginPath();
+  quadPx.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+}
 function cpUpdateLayoutDom(side){
   const st=cardPhoto[side];if(!st||!st.layout)return;
-  const L=st.layout,boxEl=$("cp-a4-box-"+side);
-  if(boxEl){
-    boxEl.style.left=(L.x*100)+"%";boxEl.style.top=(L.y*100)+"%";
-    boxEl.style.width=(L.w*100)+"%";boxEl.style.height=(L.h*100)+"%";
-    boxEl.style.transform="rotate("+(L.angle||0)+"deg)";
+  const L=st.layout,sheet=$("cp-a4-sheet-"+side);
+  if(sheet){
+    sheet.querySelectorAll("[data-a4corner]").forEach((el,i)=>{
+      el.style.left="calc("+(L.quad[i].x*100)+"% - 15px)";
+      el.style.top="calc("+(L.quad[i].y*100)+"% - 15px)";
+    });
+    sheet.querySelectorAll("[data-a4side]").forEach((el,i)=>{
+      const a=L.quad[i],b=L.quad[(i+1)%4];
+      el.style.left="calc("+((a.x+b.x)/2*100)+"% - 12px)";
+      el.style.top="calc("+((a.y+b.y)/2*100)+"% - 12px)";
+    });
   }
+  cpDrawA4Preview(side);
   const lab=$("cp-a4-size-"+side);if(lab)lab.textContent=cpLayoutSizeText(st);
   const fl=$("cp-a4-fine-label-"+side);
-  if(fl)fl.textContent=((L.angle||0)-Math.round((L.angle||0)/90)*90).toFixed(1)+"°";
+  if(fl)fl.textContent=(L.fineVal||0).toFixed(1)+"°";
 }
 function cpSetView(side,view){
   const st=cardPhoto[side];if(!st)return;
@@ -2842,10 +2910,10 @@ function cpLayoutOrient(side,orient){
   const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
   const L=st.layout;if(L.orient===orient)return;
   const old=cpPageMM(L.orient),nw=cpPageMM(orient);
-  const Wmm=L.w*old.w,Hmm=L.h*old.h;
-  const cxf=L.x+L.w/2,cyf=L.y+L.h/2;
-  L.orient=orient;L.w=Wmm/nw.w;L.h=Hmm/nw.h;
-  L.x=cxf-L.w/2;L.y=cyf-L.h/2;
+  L.quad=L.quad.map(p=>({
+    x:0.5+((p.x-0.5)*old.w)/nw.w,
+    y:0.5+((p.y-0.5)*old.h)/nw.h}));
+  L.orient=orient;
   cpLayoutClamp(st);renderCardPhotoPreview(side);
 }
 function cpLayoutFit(side){
@@ -2854,98 +2922,114 @@ function cpLayoutFit(side){
 }
 function cpLayoutCenter(side){
   const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
-  const L=st.layout;L.x=(1-L.w)/2;L.y=(1-L.h)/2;
+  const L=st.layout;
+  const cx=L.quad.reduce((a,p)=>a+p.x,0)/4,cy=L.quad.reduce((a,p)=>a+p.y,0)/4;
+  L.quad=L.quad.map(p=>({x:p.x+0.5-cx,y:p.y+0.5-cy}));
   cpLayoutClamp(st);cpUpdateLayoutDom(side);
+}
+function cpLayoutRotateQuad(st,deltaDeg){
+  const L=st.layout,pg=cpPageMM(L.orient);
+  const cx=L.quad.reduce((a,p)=>a+p.x,0)/4*pg.w;
+  const cy=L.quad.reduce((a,p)=>a+p.y,0)/4*pg.h;
+  const r=deltaDeg*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+  L.quad=L.quad.map(p=>{
+    const dx=p.x*pg.w-cx,dy=p.y*pg.h-cy;
+    return{x:(cx+dx*cos-dy*sin)/pg.w,y:(cy+dx*sin+dy*cos)/pg.h};
+  });
+  L.angle=((L.angle||0)+deltaDeg)%360;
+  cpLayoutClamp(st);
 }
 function cpLayoutRotate(side,delta){
   const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
-  const L=st.layout;
-  L.angle=(((L.angle||0)+delta)%360+360)%360;
-  cpLayoutClamp(st);renderCardPhotoPreview(side);
+  cpLayoutRotateQuad(st,delta);cpUpdateLayoutDom(side);
 }
 function cpLayoutFine(side,val){
   const st=cardPhoto[side];if(!st||!st.layout)return;
-  const L=st.layout;
-  L.angle=Math.round((L.angle||0)/90)*90+(parseFloat(val)||0);
-  cpLayoutClamp(st);cpUpdateLayoutDom(side);
+  const L=st.layout,newFine=parseFloat(val)||0;
+  cpLayoutRotateQuad(st,newFine-(L.fineVal||0));
+  L.fineVal=newFine;
+  cpUpdateLayoutDom(side);
 }
 function cpRenderA4Editor(side,box,st){
   cpEnsureMode(side);
   cpGenerateDocPreview(side);
   const L=cpLayoutInit(side);
-  const fineVal=(L.angle||0)-Math.round((L.angle||0)/90)*90;
+  cpLayoutClamp(st);
   const btn=(label,fn,active)=>`<button type="button" class="${active?"choose":"add"}" onclick="${fn}">${label}</button>`;
-  const handles=[["nw",0,0],["n",50,0],["ne",100,0],["e",100,50],
-                 ["se",100,100],["s",50,100],["sw",0,100],["w",0,50]];
-  const cursors={nw:"nwse-resize",se:"nwse-resize",ne:"nesw-resize",sw:"nesw-resize",
-                 n:"ns-resize",s:"ns-resize",e:"ew-resize",w:"ew-resize"};
+  const portrait=L.orient!=="landscape";
   box.innerHTML=
     `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
-    btn("Portrait A4",`cpLayoutOrient('${side}','portrait')`,L.orient==="portrait")+
-    btn("Landscape A4",`cpLayoutOrient('${side}','landscape')`,L.orient==="landscape")+
-    `<label style="font-size:13px;font-weight:bold"><input type="checkbox" id="cp-a4-keep-${side}" ${L.keepAspect?"checked":""} onchange="cardPhoto['${side}'].layout.keepAspect=this.checked"> Keep Aspect</label>`+
+    btn("Portrait A4",`cpLayoutOrient('${side}','portrait')`,portrait)+
+    btn("Landscape A4",`cpLayoutOrient('${side}','landscape')`,!portrait)+
     btn("Fit Full Page",`cpLayoutFit('${side}')`)+
     btn("Center",`cpLayoutCenter('${side}')`)+
     btn("⟲ Rotate Left",`cpLayoutRotate('${side}',-90)`)+
     btn("⟳ Rotate Right",`cpLayoutRotate('${side}',90)`)+
     btn("✂ Crop Corners",`cpSetView('${side}','crop')`)+`</div>`+
     `<div style="padding:14px;background:#444;border-radius:10px">`+
-    `<div id="cp-a4-sheet-${side}" style="position:relative;width:100%;aspect-ratio:${L.orient==="landscape"?"297/210":"210/297"};background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none">`+
-    `<div id="cp-a4-box-${side}" class="cp-a4-box" style="position:absolute;left:${L.x*100}%;top:${L.y*100}%;width:${L.w*100}%;height:${L.h*100}%;transform:rotate(${L.angle||0}deg);transform-origin:center;outline:2px dashed #ffc107;cursor:move;touch-action:none">`+
-    `<img src="${st.docUrl}" alt="${side} A4 preview" draggable="false" style="width:100%;height:100%;display:block;pointer-events:none">`+
-    handles.map(([h,hx,hy])=>`<div data-handle="${h}" title="Drag chesi size set cheyyi" style="position:absolute;left:calc(${hx}% - 13px);top:calc(${hy}% - 13px);width:26px;height:26px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:${cursors[h]};touch-action:none;z-index:5"></div>`).join("")+
-    `</div></div></div>`+
+    `<div id="cp-a4-sheet-${side}" style="position:relative;width:100%;max-width:${portrait?"560px":"100%"};margin:0 auto;aspect-ratio:${portrait?"210/297":"297/210"};background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none">`+
+    `<canvas id="cp-a4-canvas-${side}" width="${portrait?700:990}" height="${portrait?990:700}" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>`+
+    L.quad.map((p,i)=>`<div data-a4corner="${i}" title="Corner individual ga any direction drag cheyyi" style="position:absolute;left:calc(${p.x*100}% - 15px);top:calc(${p.y*100}% - 15px);width:30px;height:30px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:grab;touch-action:none;z-index:6;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
+    L.quad.map((p,i)=>{const q=L.quad[(i+1)%4];return `<div data-a4side="${i}" title="Side individual ga any direction drag cheyyi" style="position:absolute;left:calc(${(p.x+q.x)/2*100}% - 12px);top:calc(${(p.y+q.y)/2*100}% - 12px);width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:grab;touch-action:none;z-index:5"></div>`;}).join("")+
+    `</div></div>`+
     `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
     `<label style="font-size:13px;font-weight:bold">Fine angle</label>`+
-    `<input type="range" min="-15" max="15" step="0.5" value="${fineVal}" style="flex:1;min-width:110px" oninput="cpLayoutFine('${side}',this.value)">`+
-    `<span id="cp-a4-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${fineVal.toFixed(1)}°</span></div>`+
+    `<input type="range" min="-15" max="15" step="0.5" value="${L.fineVal||0}" style="flex:1;min-width:110px" oninput="cpLayoutFine('${side}',this.value)">`+
+    `<span id="cp-a4-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${(L.fineVal||0).toFixed(1)}°</span></div>`+
     `<div class="small" id="cp-a4-size-${side}">${cpLayoutSizeText(st)}</div>`+
-    `<div class="small">${esc(st.file.name)} — A4 paper preview: image drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi. Output ee layout exact ga vastundi.</div>`;
+    `<div class="small">${esc(st.file.name)} — Portrait A4 preview: prathi corner (1-4) / side individual ga any direction drag cheyyi, image madhyalo drag chesthe move avuthundi. Output ee preview exact ga vastundi.</div>`;
+  st._a4canvas=$("cp-a4-canvas-"+side);
+  const img=new Image();
+  img.onload=()=>cpDrawA4Preview(side);
+  img.src=st.docUrl;
+  st._a4img=img;
+  cpDrawA4Preview(side);
   const sheet=$("cp-a4-sheet-"+side);
   let drag=null;
   const ptFrac=e=>{
     const r=sheet.getBoundingClientRect();
-    return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+    return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),
+           y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))};
+  };
+  const inQuad=pt=>{
+    let inside=false;
+    for(let i=0,j=3;i<4;j=i++){
+      const a=L.quad[i],b=L.quad[j];
+      if(((a.y>pt.y)!==(b.y>pt.y))&&
+         pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return inside;
   };
   sheet.addEventListener("pointerdown",e=>{
-    const hEl=e.target.closest?e.target.closest("[data-handle]"):null;
-    const inBox=e.target.closest?e.target.closest(".cp-a4-box"):null;
-    if(!hEl&&!inBox)return;
+    const cEl=e.target.closest?e.target.closest("[data-a4corner]"):null;
+    const sEl=e.target.closest?e.target.closest("[data-a4side]"):null;
+    const pt=ptFrac(e);
+    if(!cEl&&!sEl&&!inQuad(pt))return;
     e.preventDefault();
-    drag={handle:hEl?hEl.dataset.handle:null,start:ptFrac(e),
-          layout:{...st.layout}};
+    drag={kind:cEl?"corner":(sEl?"side":"move"),
+          idx:cEl?+cEl.dataset.a4corner:(sEl?+sEl.dataset.a4side:-1),
+          start:pt,quad:L.quad.map(p=>({x:p.x,y:p.y}))};
     try{sheet.setPointerCapture(e.pointerId);}catch(err){}
   });
   sheet.addEventListener("pointermove",e=>{
     if(!drag)return;
     e.preventDefault();
-    const pg=cpPageMM(L.orient),pt=ptFrac(e),S=drag.layout;
-    const dxmm=(pt.x-drag.start.x)*pg.w,dymm=(pt.y-drag.start.y)*pg.h;
-    const W0=S.w*pg.w,H0=S.h*pg.h;
-    let cx=(S.x+S.w/2)*pg.w,cy=(S.y+S.h/2)*pg.h,Wmm=W0,Hmm=H0;
-    if(!drag.handle){
-      cx+=dxmm;cy+=dymm;
+    const pt=ptFrac(e);
+    if(drag.kind==="corner"){
+      // Ee corner matrame, any direction free ga move avuthundi.
+      L.quad=drag.quad.map(p=>({x:p.x,y:p.y}));
+      L.quad[drag.idx]={x:pt.x,y:pt.y};
     }else{
-      const r=(S.angle||0)*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
-      const dlx=dxmm*cos+dymm*sin;          // along image width axis
-      const dly=-dxmm*sin+dymm*cos;         // along image height axis
-      const sx=drag.handle.includes("e")?1:(drag.handle.includes("w")?-1:0);
-      const sy=drag.handle.includes("s")?1:(drag.handle==="n"||drag.handle==="ne"||drag.handle==="nw")?-1:0;
-      Wmm=W0+sx*dlx;Hmm=H0+sy*dly;
-      if(L.keepAspect){
-        const asp=S.aspect||(W0/H0);
-        if(sx&&sy){
-          const scale=Math.abs(dlx)/W0>=Math.abs(dly)/H0?Wmm/W0:Hmm/H0;
-          Wmm=W0*scale;Hmm=H0*scale;
-        }else if(sx){Hmm=Wmm/asp;}
-        else if(sy){Wmm=Hmm*asp;}
+      let dx=pt.x-drag.start.x,dy=pt.y-drag.start.y;
+      const idxs=drag.kind==="side"?[drag.idx,(drag.idx+1)%4]:[0,1,2,3];
+      // Page bayataki vellakunda delta clamp, side/move shape alage untundi.
+      for(const i of idxs){
+        dx=Math.min(dx,1-drag.quad[i].x);dx=Math.max(dx,-drag.quad[i].x);
+        dy=Math.min(dy,1-drag.quad[i].y);dy=Math.max(dy,-drag.quad[i].y);
       }
-      Wmm=Math.max(25,Wmm);Hmm=Math.max(25,Hmm);
-      const shiftx=sx*(Wmm-W0)/2,shifty=sy*(Hmm-H0)/2;
-      cx+=shiftx*cos-shifty*sin;
-      cy+=shiftx*sin+shifty*cos;
+      L.quad=drag.quad.map((p,i)=>idxs.includes(i)
+        ?{x:p.x+dx,y:p.y+dy}:{x:p.x,y:p.y});
     }
-    L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(cx-Wmm/2)/pg.w;L.y=(cy-Hmm/2)/pg.h;
     cpLayoutClamp(st);
     cpUpdateLayoutDom(side);
   });
@@ -3739,14 +3823,18 @@ async function convertCardPhoto(){
   const makeA4Layout=(card,side)=>{
     // Preview A4 layout exact ga render: same x/y/w/h fractions + angle.
     const L=(side&&cardPhoto[side])?cpLayoutInit(side,card.width/card.height):null;
-    const orient=L?L.orient:(card.height>=card.width?"portrait":"landscape");
+    const orient=L?L.orient:"portrait";
     const portrait=orient==="portrait";
     const a4=document.createElement("canvas");
     a4.width=portrait?2480:3508;a4.height=portrait?3508:2480;
     const ax=a4.getContext("2d");
     ax.fillStyle="white";ax.fillRect(0,0,a4.width,a4.height);
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
-    if(L){
+    if(L&&L.quad){
+      // Preview quad exact ga A4 meeda warp render.
+      cpDrawWarpedQuad(ax,card,
+        L.quad.map(p=>({x:p.x*a4.width,y:p.y*a4.height})),16);
+    }else if(L){
       const bw=L.w*a4.width,bh=L.h*a4.height;
       ax.translate((L.x+L.w/2)*a4.width,(L.y+L.h/2)*a4.height);
       ax.rotate((L.angle||0)*Math.PI/180);
