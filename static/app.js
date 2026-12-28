@@ -116,7 +116,7 @@ async function login(){
 async function logout(){await api("/api/logout",{}).catch(()=>{});location.reload();}
 function enterApp(){
   $("loginBox").style.display="none";$("appBox").style.display="block";
-  $("who").textContent=me.name||me.username;showPoints(me.points);
+  $("who").textContent=me.name||me.username;if($("whoHero"))$("whoHero").textContent=me.name||me.username;if($("whoRole"))$("whoRole").textContent=(me.role==="admin"?"👑 ADMIN":"RETAILER");showPoints(me.points);
   loadMyTransactions();
   if(me.role==="admin"){$("adminBox").style.display="block";
     $("adminNavBtn").style.display="block";$("adminNavHead").style.display="block";loadAdmin();}
