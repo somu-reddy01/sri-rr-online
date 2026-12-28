@@ -196,7 +196,7 @@ a{color:#ffd166!important}
     <div id="sidebarCats"></div>
     <h4>Wallet</h4>
     <button class="nav-btn" data-sec="transactions" onclick="showSection('transactions',this)">🧾 Transactions</button>
-    <button class="nav-btn" data-sec="addpoints" onclick="showSection('addpoints',this)">➕ Add Points</button>
+    <button class="nav-btn add-points-btn" data-sec="addpoints" aria-expanded="false" aria-controls="sec-addpoints" onclick="toggleQR()">➕ Add Points</button>
     <h4 id="adminNavHead" style="display:none">Admin</h4>
     <button class="nav-btn" id="adminNavBtn" data-sec="admin" style="display:none" onclick="showSection('admin',this)">👑 Admin Panel</button>
     <h4>Account</h4>
@@ -209,7 +209,7 @@ a{color:#ffd166!important}
       <button id="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
       <div class="who"><span class="who-label">👋 Welcome</span><span class="retailer-badge" id="who"></span><span class="role-badge" id="whoRole"></span></div>
       <div style="margin-left:auto" class="pts-badge">Points Balance: <b id="pts">0</b></div>
-      <button class="btn" onclick="showSection('addpoints')">Add Points</button>
+      <button class="btn add-points-btn" aria-expanded="false" aria-controls="sec-addpoints" onclick="toggleQR()">Add Points</button>
       <button class="btn" style="background:#333" onclick="logout()">Logout</button>
     </div>
 
@@ -258,6 +258,7 @@ a{color:#ffd166!important}
         <h3>Scan &amp; Pay, then contact Mr. Reddy Garu (77999 03222) to add points</h3>
         <img src="/static/qr.jpg" style="width:260px;max-width:90%" alt="Payment QR">
         <div class="small" style="color:var(--muted)">Points are added only by admin after payment.</div>
+        <button class="btn" style="margin-top:14px;background:#333" onclick="toggleQR()">✖ Close QR</button>
       </div>
     </section>
 
@@ -292,5 +293,5 @@ a{color:#ffd166!important}
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261228pmjaypvc"></script>
+<script src="/static/app.js?v=20261228a4layoutqrtoggle"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>

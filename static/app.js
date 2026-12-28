@@ -85,6 +85,7 @@ function openCategory(key){
 function showSection(name,btn){
   document.querySelectorAll(".section").forEach(x=>x.classList.toggle("active",x.id==="sec-"+name));
   document.querySelectorAll(".nav-btn[data-sec]").forEach(x=>x.classList.toggle("active",x.dataset.sec===name));
+  syncAddPointsButtons(name==="addpoints");
   const sb=$("sidebar");if(sb)sb.classList.remove("open");
   window.scrollTo(0,0);
   if(name==="transactions"||name==="overview")loadMyTransactions();
@@ -144,7 +145,19 @@ function togglePw(id,btn){
     btn.setAttribute("aria-label",(show?"Hide ":"Show ")+"password");}
   inp.focus();
 }
-function toggleQR(){showSection("addpoints");}
+function syncAddPointsButtons(open){
+  document.querySelectorAll(".add-points-btn").forEach(btn=>{
+    const nav=btn.classList.contains("nav-btn");
+    btn.textContent=open?(nav?"✖ Close QR":"Close QR"):(nav?"➕ Add Points":"Add Points");
+    btn.setAttribute("aria-expanded",open?"true":"false");
+    if(nav)btn.classList.toggle("active",open);
+  });
+}
+function toggleQR(){
+  const sec=$("sec-addpoints");
+  const open=!!(sec&&sec.classList.contains("active"));
+  showSection(open?"overview":"addpoints");
+}
 async function changePassword(){
   try{await api("/api/change-password",{old_password:$("oldPw").value,new_password:$("newPw").value});
     $("pwMsg").textContent="Password changed";$("oldPw").value=$("newPw").value="";
@@ -655,14 +668,14 @@ function extraControls(m){
   if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
   if(m==="CARDPHOTO")return `<label style="font-size:14px;font-weight:bold">Mode</label>`+
-    `<select id="opt-cardphoto-mode" ${inp} onchange="cardPhotoModeChange()"><option value="frontback" selected>Front + Back</option><option value="single">Single Image (A4 Full Page)</option></select>`+
+    `<select id="opt-cardphoto-mode" ${inp} onchange="cardPhotoModeChange()"><option value="frontback" selected>Front + Back</option><option value="single">Single Image (A4 Full Page)</option><option value="fullpage">Full Page Front + Back (2 A4 Pages)</option></select>`+
     `<label style="font-size:14px;font-weight:bold">AI Detection / Enhance (Built-in Offline AI)</label>`+
     `<select id="opt-cardphoto-ai" ${inp}><option value="on" selected>AI On — Offline, internet avasaram ledu</option><option value="off">AI Off (Normal detection)</option></select>`+
     `<div id="cardphoto-frontback"><button type="button" class="choose" onclick="pickCardPhoto('front')">Upload Front Photo</button>`+
     `<button type="button" class="add" onclick="pickCardPhoto('back')">Upload Back Photo</button></div>`+
     `<div id="cardphoto-single-wrap" style="display:none"><button type="button" class="choose" onclick="pickCardPhoto('single')">Upload Single Image</button></div>`+
     `<div id="cardphoto-front"></div><div id="cardphoto-back"></div><div id="cardphoto-single"></div>`+
-    `<div style="font-size:12px;margin:2px">Any card photo: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, drag chestunte magnifier vastundi. Rotate Left/Right + fine angle slider kuda undi. Single Image: A4 page full ga print vastundi. AI built-in offline — internet lekunda work avuthundi.</div>`;
+    `<div style="font-size:12px;margin:2px">Any card photo: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, drag chestunte magnifier vastundi. Rotate Left/Right + fine angle slider kuda undi. Single Image / Full Page Front+Back: A4 paper preview lo image vastundi — image ni drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi, Keep Aspect + Rotate kuda undi. Output preview layout exact ga A4 JPG + PDF vastundi. AI built-in offline — internet lekunda work avuthundi.</div>`;
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
   return "";
@@ -2393,7 +2406,10 @@ async function convertPmjay(){
 // card size, print-enhanced. Corners can be dragged in the preview if the
 // auto crop is off. Output front/back JPG + side-by-side JPG + A4 PDF.
 const cardPhoto={front:null,back:null,single:null};
-function cardPhotoModeChange(){const m=$("opt-cardphoto-mode");const single=m&&m.value==="single";const fb=$("cardphoto-frontback"),sw=$("cardphoto-single-wrap");if(fb)fb.style.display=single?"none":"";if(sw)sw.style.display=single?"":"none";}
+function cardPhotoModeChange(){const m=$("opt-cardphoto-mode");const single=m&&m.value==="single";const fb=$("cardphoto-frontback"),sw=$("cardphoto-single-wrap");if(fb)fb.style.display=single?"none":"";if(sw)sw.style.display=single?"":"none";
+  for(const side of ["front","back"]){const b=$("cardphoto-"+side);if(b)b.style.display=single?"none":"";}
+  const sb=$("cardphoto-single");if(sb)sb.style.display=single?"":"none";
+  for(const side of ["front","back","single"])if(cardPhoto[side]){cpEnsureMode(side);renderCardPhotoPreview(side);}}
 // Built-in Offline AI detection/enhance (28 Dec 2026): NO CDN, NO internet.
 // Detection = smart card detector + edge-contour second opinion when the
 // main detector falls back to a full-frame quad. Enhance = pure-JS CLAHE
@@ -2479,13 +2495,107 @@ function cpEdgeQuadOffline(canvas){
     return null;
   }catch(e){return null;}
 }
-function cpAiDetectOffline(canvas){
-  const quad=detectCardQuad(canvas);
+function cpAiDetectOffline(canvas,opts){
+  const quad=detectCardQuad(canvas,opts);
   const fallback=quad&&quad.every(p=>
     (Math.abs(p.x-0.04)<0.011||Math.abs(p.x-0.96)<0.011)&&
     (Math.abs(p.y-0.04)<0.011||Math.abs(p.y-0.96)<0.011));
   if(!fallback)return quad;
-  return cpEdgeQuadOffline(canvas)||quad;
+  return (opts&&opts.doc)?quad:(cpEdgeQuadOffline(canvas)||quad);
+}
+function cpDetectOrientation(canvas){
+  // Auto orientation for Single Image documents (passbook / A4 page photo
+  // sideways or upside down). Scores all 4 rotations offline: letter-like
+  // components + text lines (sideways text has almost none), left-margin
+  // alignment (line starts align, line ends are ragged), baseline
+  // alignment, and header colour/ink at the top. Returns the clockwise
+  // correction in degrees (0/90/180/270) to make the document upright.
+  try{
+    const w=canvas.width,h=canvas.height;
+    const d=canvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+    const lum=new Float32Array(w*h),sat=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++){
+      const r=d[i*4],g=d[i*4+1],b=d[i*4+2];
+      lum[i]=(r+g+b)/3;sat[i]=Math.max(r,g,b)-Math.min(r,g,b);
+    }
+    const bg=cpBoxBlur(cpBoxBlur(lum,w,h,9),w,h,9);
+    const ink=new Uint8Array(w*h);
+    for(let i=0;i<w*h;i++)ink[i]=(bg[i]-lum[i]>26&&lum[i]<215)?1:0;
+    const rotateArr=(arr,k)=>{
+      if(!k)return{arr,W:w,H:h};
+      const W=k%2?h:w,H=k%2?w:h,out=new arr.constructor(W*H);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        let nx,ny;
+        if(k===1){nx=h-1-y;ny=x;}          // 90 clockwise
+        else if(k===2){nx=w-1-x;ny=h-1-y;} // 180
+        else{nx=y;ny=w-1-x;}               // 270 clockwise
+        out[ny*W+nx]=arr[y*w+x];
+      }
+      return{arr:out,W,H};
+    };
+    const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[s.length>>1]:0;};
+    const std=a=>{if(a.length<2)return 0;const m=a.reduce((s,v)=>s+v,0)/a.length;
+      return Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/a.length);};
+    const pct=(a,q)=>{const s=a.slice().sort((x,y)=>x-y);
+      return s.length?s[Math.min(s.length-1,Math.floor(q*s.length))]:0;};
+    function score(k){
+      const m=rotateArr(ink,k),W=m.W,H=m.H,mask=m.arr;
+      const satR=rotateArr(sat,k).arr;
+      const boxes=[];
+      for(const comp of cpComponents(mask,W,H,8)){
+        let x0=1e9,y0=1e9,x1=-1,y1=-1;
+        for(const p of comp){const x=p%W,y=(p/W)|0;
+          if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+        const bw=x1-x0+1,bh=y1-y0+1;
+        if(bw>=2&&bw<=W*0.09&&bh>=4&&bh<=H*0.09&&bh>=bw*0.65)
+          boxes.push({x0,y0,x1,y1,cy:(y0+y1)/2});
+      }
+      boxes.sort((a,b)=>a.cy-b.cy);
+      const lines=[],tol=Math.max(8,H*0.018);
+      for(const b of boxes){
+        let placed=false;
+        for(const L of lines){
+          if(Math.abs(L.cy-b.cy)<tol){
+            L.items.push(b);
+            L.cy=L.items.reduce((s,x)=>s+x.cy,0)/L.items.length;
+            placed=true;break;
+          }
+        }
+        if(!placed)lines.push({cy:b.cy,items:[b]});
+      }
+      const starts=[],ends=[],baseIqr=[],topIqr=[];
+      for(const L of lines){
+        if(L.items.length<5)continue;
+        starts.push(Math.min(...L.items.map(b=>b.x0))/W);
+        ends.push(Math.max(...L.items.map(b=>b.x1))/W);
+        const bots=L.items.map(b=>b.y1),tops=L.items.map(b=>b.y0);
+        baseIqr.push((pct(bots,0.75)-pct(bots,0.25))/H);
+        topIqr.push((pct(tops,0.75)-pct(tops,0.25))/H);
+      }
+      const band=Math.max(1,Math.floor(H/8));
+      let satTop=0,satBot=0,satTL=0,satBR=0,inkTop=0,inkBot=0;
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+        const i=y*W+x,s=satR[i]>55?1:0;
+        if(y<band){satTop+=s;inkTop+=mask[i];}
+        if(y>=H-band){satBot+=s;inkBot+=mask[i];}
+        if(y<H/4&&x<W/2)satTL+=s;
+        if(y>=3*H/4&&x>=W/2)satBR+=s;
+      }
+      satTop/=band*W;satBot/=band*W;inkTop/=band*W;inkBot/=band*W;
+      satTL/=(H/4)*(W/2);satBR/=(H/4)*(W/2);
+      const margin=starts.length>2?std(ends)-std(starts):0;
+      const base=baseIqr.length?median(topIqr)-median(baseIqr):0;
+      return Math.log1p(boxes.length)*1.6+margin*6+base*8+
+        (satTop-satBot)*1.2+(satTL-satBR)*0.9+(inkTop-inkBot)*0.8+
+        Math.min(starts.length,25)*0.05;
+    }
+    const scores=[0,1,2,3].map(score);
+    let best=0;
+    for(let k=1;k<4;k++)if(scores[k]>scores[best])best=k;
+    // Keep 0 when the evidence is weak, so an upright photo never flips.
+    if(best!==0&&scores[best]-scores[0]<0.12)return 0;
+    return best*90;
+  }catch(e){return 0;}
 }
 // ---- Image rotation (front / back / single) ----
 function cpRotatedDims(w,h,deg){
@@ -2528,7 +2638,7 @@ function cpSetRotation(side,rot,fine){
   const from=(st.rot||0)+(st.fine||0),to=rot+fine;
   if(from!==to&&st.loaded)
     st.quad=cpMapQuadRotation(st.quad,st.loaded.width,st.loaded.height,from,to);
-  st.rot=rot;st.fine=fine;
+  st.rot=rot;st.fine=fine;st.docUrl=null;
   cpRefreshPreviewUrl(side);
   renderCardPhotoPreview(side);
 }
@@ -2557,21 +2667,261 @@ function pickCardPhoto(side){
       const detCanvas=imageToCanvas(loaded,512);
       const aiSel=$("opt-cardphoto-ai");
       const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
-      const quad=aiOn?cpAiDetectOffline(detCanvas):detectCardQuad(detCanvas);
+      const modeSel=$("opt-cardphoto-mode");
+      const isDoc=side==="single"||(modeSel&&modeSel.value==="fullpage");
+      const quad=aiOn?cpAiDetectOffline(detCanvas,isDoc?{doc:true}:null)
+                     :detectCardQuad(detCanvas,isDoc?{doc:true}:null);
+      // Document page sideways/upside-down unte auto upright rotate
+      const autoRot=isDoc?cpDetectOrientation(detCanvas):0;
       if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
-      cardPhoto[side]={file,url:loaded.url,loaded,quad,rot:0,fine:0,previewUrl:null};
+      cardPhoto[side]={file,url:loaded.url,loaded,quad,rot:0,fine:0,previewUrl:null,doc:isDoc,view:isDoc?"a4":null,layout:null,docUrl:null,docAspect:null};
       cpRefreshPreviewUrl(side);
+      if(autoRot){
+        const st0=cardPhoto[side];
+        st0.quad=cpMapQuadRotation(st0.quad,loaded.width,loaded.height,0,autoRot);
+        st0.rot=autoRot;
+        // Corner order malli TL,TR,BR,BL cheyyi, lekapothe warp output
+        // malli sideways vastundi.
+        const dims=cpRotatedDims(loaded.width,loaded.height,autoRot);
+        st0.quad=cpOrderQuad(st0.quad.map(
+          p=>({x:p.x*dims.w,y:p.y*dims.h}))).map(p=>({x:p.x/dims.w,y:p.y/dims.h}));
+        cpRefreshPreviewUrl(side);
+      }
+      if(isDoc){cpGenerateDocPreview(side);cpLayoutInit(side);}
       renderCardPhotoPreview(side);
       statusEl.textContent=(side==="front"?"Front":side==="back"?"Back":"Single")+
-        " photo ready. Full image lo corners drag chesi adjust cheyyi, rotate kuda cheyachu.";
+        " photo ready."+(autoRot?" Auto rotate chesi upright chesanu.":"")+
+        (isDoc?" A4 paper preview lo image drag / corners-sides drag chesi size set cheyyi.":" Full image lo corners drag chesi adjust cheyyi, rotate kuda cheyachu.");
     }catch(e){statusEl.textContent=friendlyError(e);}
   };
   inp.click();
+}
+
+// ---- A4 layout editor (Single / Full Page Front+Back) ----
+// After selecting a file the image is shown on an A4 paper preview.
+// Retailer drags the image to move it and drags corners/sides to set
+// exactly how much of the paper it should occupy. Output renders the
+// same layout fractions on a real A4 canvas, so print = preview.
+function cpIsDocSide(side){
+  const m=$("opt-cardphoto-mode");
+  return side==="single"||(m&&m.value==="fullpage");
+}
+function cpEnsureMode(side){
+  const st=cardPhoto[side];if(!st||!st.loaded)return;
+  const docNeeded=cpIsDocSide(side);
+  if(docNeeded===!!st.doc)return;
+  const det=imageToCanvas(st.loaded,512);
+  const aiSel=$("opt-cardphoto-ai");
+  const aiOn=!aiSel||aiSel.value!=="off";
+  const quad=aiOn?cpAiDetectOffline(det,docNeeded?{doc:true}:null)
+                 :detectCardQuad(det,docNeeded?{doc:true}:null);
+  const autoRot=docNeeded?cpDetectOrientation(det):0;
+  const total=(autoRot||st.rot||0)+(st.fine||0);
+  st.quad=cpMapQuadRotation(quad,st.loaded.width,st.loaded.height,0,total);
+  if(autoRot)st.rot=autoRot;
+  if(docNeeded){
+    const dims=cpRotatedDims(st.loaded.width,st.loaded.height,total);
+    st.quad=cpOrderQuad(st.quad.map(p=>({x:p.x*dims.w,y:p.y*dims.h})))
+      .map(p=>({x:p.x/dims.w,y:p.y/dims.h}));
+  }
+  st.doc=docNeeded;st.docUrl=null;st.layout=null;
+  st.view=docNeeded?"a4":null;
+  cpRefreshPreviewUrl(side);
+}
+function cpGenerateDocPreview(side){
+  const st=cardPhoto[side];if(!st||st.docUrl)return;
+  const base=imageToCanvas(st.loaded,1600);
+  const src=cpRotateCanvas(base,(st.rot||0)+(st.fine||0));
+  const card=cpWarpDoc(src,st,1100);
+  st.docAspect=card.width/card.height;
+  if(st.layout){ // crop corners marchithe layout aspect kuda sync cheyyi
+    const L=st.layout,pg=cpPageMM(L.orient);
+    L.aspect=st.docAspect;
+    const cy=L.y+L.h/2;L.h=(L.w*pg.w/st.docAspect)/pg.h;L.y=cy-L.h/2;
+    cpLayoutClamp(st);
+  }
+  try{st.docUrl=card.toDataURL("image/jpeg",0.92);}catch(e){st.docUrl=st.previewUrl||st.url;}
+}
+function cpPageMM(orient){return orient==="landscape"?{w:297,h:210}:{w:210,h:297};}
+function cpLayoutInit(side,aspectOverride){
+  const st=cardPhoto[side];if(!st)return null;
+  if(st.layout)return st.layout;
+  let aspect=aspectOverride||st.docAspect;
+  if(!aspect){
+    const dims=cpRotatedDims(st.loaded.width,st.loaded.height,(st.rot||0)+(st.fine||0));
+    const q=st.quad.map(p=>({x:p.x*dims.w,y:p.y*dims.h}));
+    const qw=(Math.hypot(q[1].x-q[0].x,q[1].y-q[0].y)+Math.hypot(q[2].x-q[3].x,q[2].y-q[3].y))/2;
+    const qh=(Math.hypot(q[3].x-q[0].x,q[3].y-q[0].y)+Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y))/2;
+    aspect=Math.min(2.2,Math.max(0.45,qw/Math.max(qh,1)));
+  }
+  st.layout={orient:aspect>=1?"landscape":"portrait",x:0.03,y:0.03,w:0.94,h:0.94,
+             angle:0,keepAspect:true,aspect};
+  cpLayoutFitBox(st);
+  return st.layout;
+}
+function cpLayoutFitBox(st){
+  const L=st.layout,pg=cpPageMM(L.orient),asp=L.aspect||1;
+  const r=(L.angle||0)*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
+  const Wmm=Math.min(0.94*pg.w/(c+sn/asp),0.94*pg.h/(sn+c/asp));
+  const Hmm=Wmm/asp;
+  L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(1-L.w)/2;L.y=(1-L.h)/2;
+}
+function cpLayoutClamp(st){
+  const L=st.layout,pg=cpPageMM(L.orient);
+  let Wmm=L.w*pg.w,Hmm=L.h*pg.h;
+  Wmm=Math.min(pg.w,Math.max(25,Wmm));Hmm=Math.min(pg.h,Math.max(25,Hmm));
+  const r=(L.angle||0)*Math.PI/180,c=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
+  let bw=Wmm*c+Hmm*sn,bh=Wmm*sn+Hmm*c;
+  if(bw>pg.w||bh>pg.h){
+    const k=Math.min(pg.w/bw,pg.h/bh);Wmm*=k;Hmm*=k;bw*=k;bh*=k;
+  }
+  let cx=(L.x+L.w/2)*pg.w,cy=(L.y+L.h/2)*pg.h;
+  cx=Math.min(pg.w-bw/2,Math.max(bw/2,cx));
+  cy=Math.min(pg.h-bh/2,Math.max(bh/2,cy));
+  L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(cx-Wmm/2)/pg.w;L.y=(cy-Hmm/2)/pg.h;
+}
+function cpLayoutSizeText(st){
+  const L=st.layout,pg=cpPageMM(L.orient);
+  return "Size: "+(L.w*pg.w/10).toFixed(1)+" x "+(L.h*pg.h/10).toFixed(1)+
+    " cm ("+Math.round(L.w*100)+"% x "+Math.round(L.h*100)+"% of A4) • "+
+    (L.orient==="landscape"?"Landscape":"Portrait")+" A4";
+}
+function cpUpdateLayoutDom(side){
+  const st=cardPhoto[side];if(!st||!st.layout)return;
+  const L=st.layout,boxEl=$("cp-a4-box-"+side);
+  if(boxEl){
+    boxEl.style.left=(L.x*100)+"%";boxEl.style.top=(L.y*100)+"%";
+    boxEl.style.width=(L.w*100)+"%";boxEl.style.height=(L.h*100)+"%";
+    boxEl.style.transform="rotate("+(L.angle||0)+"deg)";
+  }
+  const lab=$("cp-a4-size-"+side);if(lab)lab.textContent=cpLayoutSizeText(st);
+  const fl=$("cp-a4-fine-label-"+side);
+  if(fl)fl.textContent=((L.angle||0)-Math.round((L.angle||0)/90)*90).toFixed(1)+"°";
+}
+function cpSetView(side,view){
+  const st=cardPhoto[side];if(!st)return;
+  st.view=view;renderCardPhotoPreview(side);
+}
+function cpLayoutOrient(side,orient){
+  const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
+  const L=st.layout;if(L.orient===orient)return;
+  const old=cpPageMM(L.orient),nw=cpPageMM(orient);
+  const Wmm=L.w*old.w,Hmm=L.h*old.h;
+  const cxf=L.x+L.w/2,cyf=L.y+L.h/2;
+  L.orient=orient;L.w=Wmm/nw.w;L.h=Hmm/nw.h;
+  L.x=cxf-L.w/2;L.y=cyf-L.h/2;
+  cpLayoutClamp(st);renderCardPhotoPreview(side);
+}
+function cpLayoutFit(side){
+  const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
+  cpLayoutFitBox(st);cpUpdateLayoutDom(side);
+}
+function cpLayoutCenter(side){
+  const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
+  const L=st.layout;L.x=(1-L.w)/2;L.y=(1-L.h)/2;
+  cpLayoutClamp(st);cpUpdateLayoutDom(side);
+}
+function cpLayoutRotate(side,delta){
+  const st=cardPhoto[side];if(!st)return;cpLayoutInit(side);
+  const L=st.layout;
+  L.angle=(((L.angle||0)+delta)%360+360)%360;
+  cpLayoutClamp(st);renderCardPhotoPreview(side);
+}
+function cpLayoutFine(side,val){
+  const st=cardPhoto[side];if(!st||!st.layout)return;
+  const L=st.layout;
+  L.angle=Math.round((L.angle||0)/90)*90+(parseFloat(val)||0);
+  cpLayoutClamp(st);cpUpdateLayoutDom(side);
+}
+function cpRenderA4Editor(side,box,st){
+  cpEnsureMode(side);
+  cpGenerateDocPreview(side);
+  const L=cpLayoutInit(side);
+  const fineVal=(L.angle||0)-Math.round((L.angle||0)/90)*90;
+  const btn=(label,fn,active)=>`<button type="button" class="${active?"choose":"add"}" onclick="${fn}">${label}</button>`;
+  const handles=[["nw",0,0],["n",50,0],["ne",100,0],["e",100,50],
+                 ["se",100,100],["s",50,100],["sw",0,100],["w",0,50]];
+  const cursors={nw:"nwse-resize",se:"nwse-resize",ne:"nesw-resize",sw:"nesw-resize",
+                 n:"ns-resize",s:"ns-resize",e:"ew-resize",w:"ew-resize"};
+  box.innerHTML=
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
+    btn("Portrait A4",`cpLayoutOrient('${side}','portrait')`,L.orient==="portrait")+
+    btn("Landscape A4",`cpLayoutOrient('${side}','landscape')`,L.orient==="landscape")+
+    `<label style="font-size:13px;font-weight:bold"><input type="checkbox" id="cp-a4-keep-${side}" ${L.keepAspect?"checked":""} onchange="cardPhoto['${side}'].layout.keepAspect=this.checked"> Keep Aspect</label>`+
+    btn("Fit Full Page",`cpLayoutFit('${side}')`)+
+    btn("Center",`cpLayoutCenter('${side}')`)+
+    btn("⟲ Rotate Left",`cpLayoutRotate('${side}',-90)`)+
+    btn("⟳ Rotate Right",`cpLayoutRotate('${side}',90)`)+
+    btn("✂ Crop Corners",`cpSetView('${side}','crop')`)+`</div>`+
+    `<div style="padding:14px;background:#444;border-radius:10px">`+
+    `<div id="cp-a4-sheet-${side}" style="position:relative;width:100%;aspect-ratio:${L.orient==="landscape"?"297/210":"210/297"};background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none">`+
+    `<div id="cp-a4-box-${side}" class="cp-a4-box" style="position:absolute;left:${L.x*100}%;top:${L.y*100}%;width:${L.w*100}%;height:${L.h*100}%;transform:rotate(${L.angle||0}deg);transform-origin:center;outline:2px dashed #ffc107;cursor:move;touch-action:none">`+
+    `<img src="${st.docUrl}" alt="${side} A4 preview" draggable="false" style="width:100%;height:100%;display:block;pointer-events:none">`+
+    handles.map(([h,hx,hy])=>`<div data-handle="${h}" title="Drag chesi size set cheyyi" style="position:absolute;left:calc(${hx}% - 13px);top:calc(${hy}% - 13px);width:26px;height:26px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:${cursors[h]};touch-action:none;z-index:5"></div>`).join("")+
+    `</div></div></div>`+
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
+    `<label style="font-size:13px;font-weight:bold">Fine angle</label>`+
+    `<input type="range" min="-15" max="15" step="0.5" value="${fineVal}" style="flex:1;min-width:110px" oninput="cpLayoutFine('${side}',this.value)">`+
+    `<span id="cp-a4-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${fineVal.toFixed(1)}°</span></div>`+
+    `<div class="small" id="cp-a4-size-${side}">${cpLayoutSizeText(st)}</div>`+
+    `<div class="small">${esc(st.file.name)} — A4 paper preview: image drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi. Output ee layout exact ga vastundi.</div>`;
+  const sheet=$("cp-a4-sheet-"+side);
+  let drag=null;
+  const ptFrac=e=>{
+    const r=sheet.getBoundingClientRect();
+    return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
+  };
+  sheet.addEventListener("pointerdown",e=>{
+    const hEl=e.target.closest?e.target.closest("[data-handle]"):null;
+    const inBox=e.target.closest?e.target.closest(".cp-a4-box"):null;
+    if(!hEl&&!inBox)return;
+    e.preventDefault();
+    drag={handle:hEl?hEl.dataset.handle:null,start:ptFrac(e),
+          layout:{...st.layout}};
+    try{sheet.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  sheet.addEventListener("pointermove",e=>{
+    if(!drag)return;
+    e.preventDefault();
+    const pg=cpPageMM(L.orient),pt=ptFrac(e),S=drag.layout;
+    const dxmm=(pt.x-drag.start.x)*pg.w,dymm=(pt.y-drag.start.y)*pg.h;
+    const W0=S.w*pg.w,H0=S.h*pg.h;
+    let cx=(S.x+S.w/2)*pg.w,cy=(S.y+S.h/2)*pg.h,Wmm=W0,Hmm=H0;
+    if(!drag.handle){
+      cx+=dxmm;cy+=dymm;
+    }else{
+      const r=(S.angle||0)*Math.PI/180,cos=Math.cos(r),sin=Math.sin(r);
+      const dlx=dxmm*cos+dymm*sin;          // along image width axis
+      const dly=-dxmm*sin+dymm*cos;         // along image height axis
+      const sx=drag.handle.includes("e")?1:(drag.handle.includes("w")?-1:0);
+      const sy=drag.handle.includes("s")?1:(drag.handle==="n"||drag.handle==="ne"||drag.handle==="nw")?-1:0;
+      Wmm=W0+sx*dlx;Hmm=H0+sy*dly;
+      if(L.keepAspect){
+        const asp=S.aspect||(W0/H0);
+        if(sx&&sy){
+          const scale=Math.abs(dlx)/W0>=Math.abs(dly)/H0?Wmm/W0:Hmm/H0;
+          Wmm=W0*scale;Hmm=H0*scale;
+        }else if(sx){Hmm=Wmm/asp;}
+        else if(sy){Wmm=Hmm*asp;}
+      }
+      Wmm=Math.max(25,Wmm);Hmm=Math.max(25,Hmm);
+      const shiftx=sx*(Wmm-W0)/2,shifty=sy*(Hmm-H0)/2;
+      cx+=shiftx*cos-shifty*sin;
+      cy+=shiftx*sin+shifty*cos;
+    }
+    L.w=Wmm/pg.w;L.h=Hmm/pg.h;L.x=(cx-Wmm/2)/pg.w;L.y=(cy-Hmm/2)/pg.h;
+    cpLayoutClamp(st);
+    cpUpdateLayoutDom(side);
+  });
+  const end=()=>{drag=null;};
+  sheet.addEventListener("pointerup",end);
+  sheet.addEventListener("pointercancel",end);
 }
 function renderCardPhotoPreview(side){
   const box=$("cardphoto-"+side);if(!box)return;
   const st=cardPhoto[side];
   if(!st){box.innerHTML="";return;}
+  if(cpIsDocSide(side)&&st.view!=="crop"){cpRenderA4Editor(side,box,st);return;}
   const imgSrc=st.previewUrl||st.url;
   const pts=st.quad.map(p=>(p.x*100)+","+(p.y*100)).join(" ");
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
@@ -2591,7 +2941,8 @@ function renderCardPhotoPreview(side){
     `<label style="font-size:13px;font-weight:bold">Fine angle</label>`+
     `<input type="range" min="-15" max="15" step="0.5" value="${st.fine||0}" style="flex:1;min-width:110px" oninput="cpFineRotate('${side}',this.value)">`+
     `<span id="cp-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${(st.fine||0).toFixed(1)}°</span>`+
-    `<button type="button" class="add" onclick="cpResetRotation('${side}')">Reset</button></div>`+
+    `<button type="button" class="add" onclick="cpResetRotation('${side}')">Reset</button>`+
+    (cpIsDocSide(side)?`<button type="button" class="choose" onclick="cpSetView('${side}','a4')">📄 A4 Layout Preview</button>`:"")+`</div>`+
     `<div class="small">${esc(st.file.name)} — full image preview: corners / edges ekkadikaina drag cheyachu (touch / mouse), drag chestunte magnifier vastundi. Image meeda tap chesthe daggara corner akkadiki vastundi.</div>`;
   const wrap=box.querySelector(".cp-wrap");
   const poly=box.querySelector(".cp-poly");
@@ -2746,7 +3097,8 @@ function cpOrderQuad(q){
   const pick=fn=>q.reduce((best,p)=>fn(p)>fn(best)?p:best,q[0]);
   return [pick(p=>-(p.x+p.y)),pick(p=>p.x-p.y),pick(p=>p.x+p.y),pick(p=>-(p.x-p.y))];
 }
-function detectCardQuad(canvas){
+function detectCardQuad(canvas,opts){
+  const docMode=!!(opts&&opts.doc); // Single Image: document page, portrait aspect kuda ok
   const w=canvas.width,h=canvas.height;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});
   const d=ctx.getImageData(0,0,w,h).data;
@@ -2822,11 +3174,12 @@ function detectCardQuad(canvas){
       area2+=a.x*b.y-b.x*a.y;sides.push(Math.hypot(b.x-a.x,b.y-a.y));}
     const area=Math.abs(area2)/2;
     const qw=(sides[0]+sides[2])/2,qh=(sides[1]+sides[3])/2;
-    if(qh<30||qw<50||qw<w*0.36||qh<h*0.13)return -1;
+    if(qh<30||qw<50||qw<w*(docMode?0.30:0.36)||qh<h*0.13)return -1;
     const asp=qw/qh;
     // Card lying flat photographed at an oblique angle is foreshortened:
     // apparent aspect can reach ~2.2 even though the card itself is 1.586.
-    if(asp<1.22||asp>2.45)return -1;
+    // Document page (Single) portrait kuda untundi: aspect 0.5-1.9.
+    if(docMode?(asp<0.50||asp>1.90):(asp<1.22||asp>2.45))return -1;
     if(area<0.065*w*h||area>0.98*w*h)return -1;
     if(Math.min(sides[0],sides[2])/Math.max(sides[0],sides[2])<0.55)return -1;
     if(Math.min(sides[1],sides[3])/Math.max(sides[1],sides[3])<0.55)return -1;
@@ -2892,7 +3245,8 @@ function detectCardQuad(canvas){
     for(const st of strips)stripPen*=Math.exp(-Math.max(0,interior-st-18)/50);
     const texture=texSum/Math.max(texCnt,1);
     const satMean=satSum/(7*11);
-    const aspPen=Math.exp(-Math.pow(Math.log(asp/1.65),2)/(2*0.30*0.30));
+    const aspPen=docMode?Math.exp(-Math.pow(Math.log(asp/1.05),2)/(2*0.55*0.55))
+      :Math.exp(-Math.pow(Math.log(asp/1.65),2)/(2*0.30*0.30));
     let anglePen=1;
     for(let i=0;i<4;i++){
       const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4];
@@ -2975,7 +3329,7 @@ function detectCardQuad(canvas){
         const qwApprox=Math.abs(vLines[k].rho-vLines[l].rho);
         if(qwApprox<70||qwApprox>w*1.02)continue;
         const asp=qwApprox/qhApprox;
-        if(asp<1.2||asp>2.5)continue;
+        if(docMode?(asp<0.48||asp>1.95):(asp<1.2||asp>2.5))continue;
         const pts=[intersect(hLines[i],vLines[k]),intersect(hLines[i],vLines[l]),
                    intersect(hLines[j],vLines[l]),intersect(hLines[j],vLines[k])];
         if(pts.some(p=>!p||p.x<-15||p.y<-15||p.x>w+15||p.y>h+15))continue;
@@ -3024,7 +3378,7 @@ function detectCardQuad(canvas){
   // portrait card photo: rotate corner order so long side is horizontal
   const topLen=Math.hypot(bestQuad[1].x-bestQuad[0].x,bestQuad[1].y-bestQuad[0].y);
   const sideLen=Math.hypot(bestQuad[3].x-bestQuad[0].x,bestQuad[3].y-bestQuad[0].y);
-  if(sideLen>topLen)bestQuad=[bestQuad[3],bestQuad[0],bestQuad[1],bestQuad[2]];
+  if(!docMode&&sideLen>topLen)bestQuad=[bestQuad[3],bestQuad[0],bestQuad[1],bestQuad[2]];
   return bestQuad.map(p=>({x:p.x/w,y:p.y/h}));
 }
 function cpSolveHomography(dst,src){
@@ -3176,8 +3530,103 @@ function cpEnhancePrint(od,W,H){
     od[p]+=delta;od[p+1]+=delta;od[p+2]+=delta;
   }
 }
-function cpWarpEnhance(srcCanvas,quadNorm){
-  const W=1600,H=1008;
+// Document-page enhance for Single Image (passbook / A4 page): flat-field
+// shadow removal by dividing out the page background, gentle white
+// balance, mild tone curve and text sharpening. Unlike the card enhance
+// there is no CLAHE/gamma lift, so text does not wash out and the page
+// does not turn yellow.
+function cpEnhanceDocument(od,W,H){
+  const N=W*H,lum=new Float32Array(N),hist=new Float64Array(256);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    lum[i]=0.299*od[p]+0.587*od[p+1]+0.114*od[p+2];
+    hist[Math.max(0,Math.min(255,Math.round(lum[i])))]++;
+  }
+  const pct=q=>{let acc=0;for(let i=0;i<256;i++){acc+=hist[i];if(acc>=N*q)return i;}return 255;};
+  const p99=pct(0.995);
+  // white balance from bright near-neutral page background
+  let sr=0,sg=0,sb=0,cnt=0;const wbLo=Math.max(pct(0.65),90);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    if(lum[i]<wbLo||lum[i]>p99)continue;
+    const mx=Math.max(od[p],od[p+1],od[p+2]),mn=Math.min(od[p],od[p+1],od[p+2]);
+    if(mx-mn>52)continue;
+    sr+=od[p];sg+=od[p+1];sb+=od[p+2];cnt++;
+  }
+  let gr=1,gg=1,gb=1;
+  if(cnt>N*0.02){
+    const ar=sr/cnt,ag=sg/cnt,ab=sb/cnt,avg=(ar+ag+ab)/3;
+    const gain=a=>Math.min(1.22,Math.max(0.82,Math.pow(avg/Math.max(a,1),0.95)));
+    gr=gain(ar);gg=gain(ag);gb=gain(ab);
+  }
+  // page background grid (bright percentile per cell), smoothed
+  const cell=72,gw=Math.ceil(W/cell),gh=Math.ceil(H/cell);
+  const grid=new Float32Array(gw*gh);
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    const ch=new Float64Array(256);let cn=0;
+    const y1=Math.min(H,(gy+1)*cell),x1=Math.min(W,(gx+1)*cell);
+    for(let y=gy*cell;y<y1;y++)for(let x=gx*cell;x<x1;x++){
+      ch[Math.max(0,Math.min(255,Math.round(lum[y*W+x])))]++;cn++;
+    }
+    let acc=0,val=255;
+    for(let i=0;i<256;i++){acc+=ch[i];if(acc>=cn*0.88){val=i;break;}}
+    grid[gy*gw+gx]=val;
+  }
+  for(let pass=0;pass<2;pass++){
+    const sm=new Float32Array(grid);
+    for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+      let s=0,c=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const xx=gx+dx,yy=gy+dy;
+        if(xx<0||yy<0||xx>=gw||yy>=gh)continue;
+        s+=grid[yy*gw+xx];c++;
+      }
+      sm[gy*gw+gx]=s/c;
+    }
+    grid.set(sm);
+  }
+  const bgAt=(x,y)=>{
+    const fx=Math.min(gw-1,Math.max(0,x/cell-0.5)),fy=Math.min(gh-1,Math.max(0,y/cell-0.5));
+    const x0=Math.floor(fx),y0=Math.floor(fy);
+    const x1=Math.min(gw-1,x0+1),y1=Math.min(gh-1,y0+1),tx=fx-x0,ty=fy-y0;
+    return (grid[y0*gw+x0]*(1-tx)+grid[y0*gw+x1]*tx)*(1-ty)+
+           (grid[y1*gw+x0]*(1-tx)+grid[y1*gw+x1]*tx)*ty;
+  };
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const i=y*W+x,p=i*4;
+    // flat-field: page background -> near white, shadows removed,
+    // ink stays dark because it is far below the local background
+    const gFlat=Math.min(2.10,Math.max(0.80,Math.pow(246/Math.max(bgAt(x,y),42),1.0)));
+    let r=od[p]*gr*gFlat,g=od[p+1]*gg*gFlat,b=od[p+2]*gb*gFlat;
+    // mild tone: black point + soft highlight, no gamma wash
+    const tone=v=>{
+      let t=(v-14)/241;t=Math.min(1,Math.max(0,t));
+      t=0.82*t+0.18*(t*t*(3-2*t));
+      if(t>0.93)t=0.93+(t-0.93)*0.65;
+      return t*255;
+    };
+    r=tone(r);g=tone(g);b=tone(b);
+    // desaturate bright page areas (kills yellow/brown cast), logo stays
+    const gray=0.299*r+0.587*g+0.114*b;
+    const satKeep=gray>150?0.62:0.88;
+    od[p]=gray+(r-gray)*satKeep;od[p+1]=gray+(g-gray)*satKeep;od[p+2]=gray+(b-gray)*satKeep;
+  }
+  // text clarity: multi-scale unsharp + letter darkening, clamped
+  for(let i=0,p=0;i<N;i++,p+=4)lum[i]=0.299*od[p]+0.587*od[p+1]+0.114*od[p+2];
+  const blurFine=cpBoxBlur(cpBoxBlur(lum,W,H,2),W,H,2);
+  const blurWide=cpBoxBlur(lum,W,H,11);
+  for(let i=0,p=0;i<N;i++,p+=4){
+    const detail=lum[i]-blurFine[i],local=blurFine[i]-blurWide[i];
+    let delta=0.72*detail+0.38*local;
+    if(Math.abs(detail)<5)delta*=0.30;
+    const textDark=blurWide[i]-lum[i];
+    if(textDark>16)delta-=Math.min(18,(textDark-16)*0.15);
+    delta=Math.min(36,Math.max(-36,delta));
+    if(lum[i]>236&&delta>0)delta*=0.3;
+    if(lum[i]<24&&delta<0)delta*=0.5;
+    od[p]+=delta;od[p+1]+=delta;od[p+2]+=delta;
+  }
+}
+function cpWarpEnhance(srcCanvas,quadNorm,opts){
+  const W=(opts&&opts.outW)||1600,H=(opts&&opts.outH)||1008;
   const src=quadNorm.map(p=>({x:p.x*srcCanvas.width,y:p.y*srcCanvas.height}));
   const dst=[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}];
   const m=cpSolveHomography(dst,src);
@@ -3198,51 +3647,130 @@ function cpWarpEnhance(srcCanvas,quadNorm){
         sd[i+sw*4+ch]*(1-fx)*fy+sd[i+sw*4+4+ch]*fx*fy;
     od[o+3]=255;
   }
-  cpEnhancePrint(od,W,H);
+  if(opts&&opts.doc)cpEnhanceDocument(od,W,H);else cpEnhancePrint(od,W,H);
   octx.putImageData(img,0,0);
   return out;
+}
+
+function cpWarpDoc(src,st,longSide){
+  // Preview lo top unna side eh output top: corners TL,TR,BR,BL order,
+  // letters edge lo cut avvakkunda chinna margin expand, document aspect
+  // alage output (stretch ledu), document enhance.
+  let quadOrd=cpOrderQuad(st.quad.map(p=>({x:p.x*src.width,y:p.y*src.height})))
+    .map(p=>({x:p.x/src.width,y:p.y/src.height}));
+  const qcx=quadOrd.reduce((a,p)=>a+p.x,0)/4,qcy=quadOrd.reduce((a,p)=>a+p.y,0)/4;
+  quadOrd=quadOrd.map(p=>({
+    x:Math.min(1,Math.max(0,qcx+(p.x-qcx)*1.035)),
+    y:Math.min(1,Math.max(0,qcy+(p.y-qcy)*1.025))}));
+  const q=quadOrd.map(p=>({x:p.x*src.width,y:p.y*src.height}));
+  const qw=(Math.hypot(q[1].x-q[0].x,q[1].y-q[0].y)+
+            Math.hypot(q[2].x-q[3].x,q[2].y-q[3].y))/2;
+  const qh=(Math.hypot(q[3].x-q[0].x,q[3].y-q[0].y)+
+            Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y))/2;
+  const asp=Math.min(2.2,Math.max(0.45,qw/Math.max(qh,1)));
+  const outW=asp>=1?longSide:Math.round(longSide*asp);
+  const outH=asp>=1?Math.round(longSide/asp):longSide;
+  return cpWarpEnhance(src,quadOrd,{doc:true,outW,outH});
 }
 async function convertCardPhoto(){
   previewMode="CARDPHOTO";
   const modeSel=$("opt-cardphoto-mode");
-  const singleMode=(modeSel&&modeSel.value==="single")||
-    (cardPhoto.single&&!(cardPhoto.front&&cardPhoto.back));
+  const fullPageMode=modeSel&&modeSel.value==="fullpage";
+  const singleMode=!fullPageMode&&((modeSel&&modeSel.value==="single")||
+    (cardPhoto.single&&!(cardPhoto.front&&cardPhoto.back)));
   const aiSel=$("opt-cardphoto-ai");
   const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
-  const warpSide=async side=>{
+  const warpSide=async(side,docMode)=>{
     const loaded=await loadImageFile(cardPhoto[side].file);
     try{
       const base=imageToCanvas(loaded,2600);
+      if(docMode&&!cardPhoto[side].doc){
+        // Card mode lo upload chesi Full Page ki switch ayithe, document
+        // detection + auto orientation ippudu cheyyi.
+        const det=imageToCanvas(loaded,512);
+        cardPhoto[side].quad=aiOn?cpAiDetectOffline(det,{doc:true})
+                                 :detectCardQuad(det,{doc:true});
+        cardPhoto[side].rot=cpDetectOrientation(det);
+        cardPhoto[side].fine=0;cardPhoto[side].doc=true;
+      }
       const src=cpRotateCanvas(base,(cardPhoto[side].rot||0)+(cardPhoto[side].fine||0));
+      if(docMode)return cpWarpDoc(src,cardPhoto[side],2200);
       let card=cpWarpEnhance(src,cardPhoto[side].quad);
       if(aiOn)card=cpAiEnhanceOffline(card);
       return card;
     }finally{URL.revokeObjectURL(loaded.url);}
   };
+  const makeA4Layout=(card,side)=>{
+    // Preview A4 layout exact ga render: same x/y/w/h fractions + angle.
+    const L=(side&&cardPhoto[side])?cpLayoutInit(side,card.width/card.height):null;
+    const orient=L?L.orient:(card.height>=card.width?"portrait":"landscape");
+    const portrait=orient==="portrait";
+    const a4=document.createElement("canvas");
+    a4.width=portrait?2480:3508;a4.height=portrait?3508:2480;
+    const ax=a4.getContext("2d");
+    ax.fillStyle="white";ax.fillRect(0,0,a4.width,a4.height);
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    if(L){
+      const bw=L.w*a4.width,bh=L.h*a4.height;
+      ax.translate((L.x+L.w/2)*a4.width,(L.y+L.h/2)*a4.height);
+      ax.rotate((L.angle||0)*Math.PI/180);
+      ax.drawImage(card,-bw/2,-bh/2,bw,bh);
+    }else{
+      const fit=Math.min(a4.width/card.width,a4.height/card.height);
+      const dw=Math.round(card.width*fit),dh=Math.round(card.height*fit);
+      ax.drawImage(card,Math.round((a4.width-dw)/2),Math.round((a4.height-dh)/2),dw,dh);
+    }
+    return{a4,portrait};
+  };
+  const a4PdfPage=async(card,side)=>{
+    const{a4,portrait}=makeA4Layout(card,side);
+    const blob=await canvasJpegBlob(a4,0.95);
+    return{a4,jpeg:new Uint8Array(await blob.arrayBuffer()),
+      width:a4.width,height:a4.height,
+      pageW:portrait?595.28:841.89,pageH:portrait?841.89:595.28,margin:0};
+  };
+  if(fullPageMode){
+    if(!cardPhoto.front||!cardPhoto.back){
+      statusEl.textContent="Full Page kosam Front photo + Back photo rendu upload cheyyi buddie.";
+      return false;
+    }
+    statusEl.textContent="Image to Print (Full Page Front+Back): crop + align + enhance chestunnanu...";
+    const frontCard=await warpSide("front",true);
+    const backCard=await warpSide("back",true);
+    const frontPage=await a4PdfPage(frontCard,"front");
+    const backPage=await a4PdfPage(backCard,"back");
+    const pdf=buildImagesPdf([frontPage,backPage]);
+    const frontBlob=await canvasJpegBlob(frontPage.a4,0.95);
+    const backBlob=await canvasJpegBlob(backPage.a4,0.95);
+    await chargeOne("CARDPHOTO"); // 1 point total, only after successful generation
+    await downloadBlob(frontBlob,"image_to_print_fullpage_front_A4.jpg");
+    await downloadBlob(backBlob,"image_to_print_fullpage_back_A4.jpg");
+    await downloadBlob(new Blob([pdf],{type:"application/pdf"}),
+      "image_to_print_fullpage_front_back_A4.pdf");
+    for(const side of ["front","back"]){
+      if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
+      cardPhoto[side]=null;renderCardPhotoPreview(side);
+    }
+    return "Done! Full Page Front + Back (2 A4 Pages) ready.";
+  }
   if(singleMode){
     if(!cardPhoto.single){
       statusEl.textContent="Single image upload cheyyi buddie.";
       return false;
     }
     statusEl.textContent="Image to Print (Single): crop + align + enhance chestunnanu...";
-    const card=await warpSide("single");
-    // Single image: A4 page FULL ga (card size kadu) — landscape A4
-    // full-bleed, image page motham cover chestundi.
-    const a4=document.createElement("canvas");a4.width=3508;a4.height=2480;
-    const ax=a4.getContext("2d");
-    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
-    ax.drawImage(card,0,0,a4.width,a4.height);
-    const singleBlob=await canvasJpegBlob(card,0.98);
-    const a4Blob=await canvasJpegBlob(a4,0.95);
-    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
-      width:a4.width,height:a4.height,pageW:841.89,pageH:595.28,margin:0}]);
+    const card=await warpSide("single",true);
+    // Single image: A4 preview lo set chesina layout exact ga A4 JPG + PDF.
+    const singlePage=await a4PdfPage(card,"single");
+    const singleBlob=await canvasJpegBlob(singlePage.a4,0.95);
+    const a4Pdf=buildImagesPdf([singlePage]);
     await chargeOne("CARDPHOTO"); // 1 point, only after successful generation
-    await downloadBlob(singleBlob,"image_to_print_single.jpg");
+    await downloadBlob(singleBlob,"image_to_print_single_A4.jpg");
     await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),
-      "image_to_print_single_A4_fullpage.pdf");
+      "image_to_print_single_A4.pdf");
     if(cardPhoto.single.url)URL.revokeObjectURL(cardPhoto.single.url);
     cardPhoto.single=null;renderCardPhotoPreview("single");
-    return "Done! Image to Print Single + A4 Full Page ready.";
+    return "Done! Image to Print Single A4 layout JPG + PDF ready.";
   }
   if(!cardPhoto.front||!cardPhoto.back){
     statusEl.textContent="Front photo + Back photo rendu upload cheyyi buddie.";
