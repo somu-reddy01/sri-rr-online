@@ -1,4 +1,4 @@
-const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],
+const MODES=[["DL","Convert DL"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
@@ -8,7 +8,7 @@ IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
-AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
+AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
 PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
@@ -26,11 +26,12 @@ const CATEGORIES=[
 {key:"pan",icon:"💳",name:"PAN",desc:"PAN Card",price:"1 Point",modes:["PAN"]},
 {key:"senior",icon:"👴",name:"Senior Citizen",desc:"Senior Citizen Card",price:"1 Point",modes:["SENIOR"]},
 {key:"cghs",icon:"🩺",name:"CGHS",desc:"CGHS Card",price:"1 Point",modes:["CGHS"]},
+{key:"ehs",icon:"🏥",name:"EHS",desc:"EHS / Family Health Card",price:"1 Point",modes:["EHS"]},
 {key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",
+const MODE_ICONS={DL:"🪪",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
@@ -453,6 +454,7 @@ async function convertMode(mode){
   if(mode==="AADHAAR")return convertAadhaar();
   if(mode==="SENIOR")return convertSenior();
   if(mode==="CGHS")return convertCghs();
+  if(mode==="EHS")return convertEhs();
   if(mode==="QR")return convertQr();
   if(mode==="AGE")return calcAge();
   const files=[...queues[mode]];
@@ -1955,6 +1957,115 @@ async function convertCghs(){
     statusEl.textContent=file.name+": CGHS Card Side-by-Side/Front/Back/A4 Done!";
     if(pdf.destroy)await pdf.destroy();
     queues.CGHS=queues.CGHS.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+function ehsCardPair(c){
+  // EHS / Family Health Card PDF: front card top, back card below on A4.
+  // Back is shorter than front in the source. Crop TIGHT to each card
+  // border (no white padding outside the border), then enlarge the back
+  // to fill the exact same output size as the front. Source is rendered
+  // at scale 10 and detection runs on a downsampled copy, so enlarging
+  // the back does not lose clarity.
+  const w=c.width,h=c.height;
+  const ds=Math.max(1,Math.ceil(Math.max(w,h)/2000));
+  const dc=document.createElement("canvas");
+  dc.width=Math.ceil(w/ds);dc.height=Math.ceil(h/ds);
+  const dctx=dc.getContext("2d");dctx.fillStyle="white";dctx.fillRect(0,0,dc.width,dc.height);
+  dctx.drawImage(c,0,0,dc.width,dc.height);
+  const dw=dc.width,dh2=dc.height;
+  const d=dctx.getImageData(0,0,dw,dh2).data,step=2;
+  const rowHas=new Uint8Array(dh2);
+  let minX=dw,maxX=-1;
+  for(let y=0;y<dh2;y+=step){const row=y*dw*4;
+    for(let x=0;x<dw;x+=step){const i=row+x*4;
+      if(d[i]<245||d[i+1]<245||d[i+2]<245){rowHas[y]=1;if(x<minX)minX=x;if(x>maxX)maxX=x;}}}
+  const runs=[];let s=-1;
+  for(let y=0;y<dh2;y+=step){
+    if(rowHas[y]&&s<0)s=y;
+    if(!rowHas[y]&&s>=0){runs.push([s,y-step]);s=-1;}}
+  if(s>=0)runs.push([s,dh2-1]);
+  const cards=runs.filter(r=>r[1]-r[0]>dh2*0.05).slice(0,2);
+  let fx1,fy1,fx2,fy2,bx1,by1,bx2,by2;
+  if(cards.length===2&&maxX>minX){
+    const pad=Math.max(2,Math.round(w*0.0005)); // tight: keep border, drop outside white
+    fx1=bx1=Math.max(0,minX*ds-pad);fx2=bx2=Math.min(w,(maxX+step)*ds+pad);
+    fy1=Math.max(0,cards[0][0]*ds-pad);fy2=Math.min(h,(cards[0][1]+step)*ds+pad);
+    by1=Math.max(0,cards[1][0]*ds-pad);by2=Math.min(h,(cards[1][1]+step)*ds+pad);
+  }else{ // fallback: fractions measured from the sample PDF
+    fx1=bx1=w*0.3405;fx2=bx2=w*0.6613;
+    fy1=h*0.0436;fy2=h*0.1813;by1=h*0.1860;by2=h*0.3112;
+  }
+  const frontSrc=cropCanvas(c,fx1,fy1,fx2,fy2);
+  const backSrc=cropCanvas(c,bx1,by1,bx2,by2);
+  const W=1600,H=Math.round(W*frontSrc.height/frontSrc.width);
+  function sharpen(out){
+    // mild unsharp mask so enlarged back text/QR stays crisp, no halos
+    const octx=out.getContext("2d");
+    const img=octx.getImageData(0,0,W,H),src=new Uint8ClampedArray(img.data),dst=img.data;
+    const amt=0.22;
+    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+      const i=(y*W+x)*4;
+      for(let ch=0;ch<3;ch++){
+        const blur=(src[i-W*4+ch]+src[i+W*4+ch]+src[i-4+ch]+src[i+4+ch])/4;
+        dst[i+ch]=src[i+ch]+(src[i+ch]-blur)*amt;
+      }
+    }
+    octx.putImageData(img,0,0);
+  }
+  function place(src){
+    const out=document.createElement("canvas");out.width=W;out.height=H;
+    const octx=out.getContext("2d");octx.fillStyle="white";octx.fillRect(0,0,W,H);
+    octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality="high";
+    octx.filter="contrast(1.02) saturate(1.02)";
+    octx.drawImage(src,0,0,W,H);octx.filter="none"; // fill full size, no white padding
+    sharpen(out);
+    return out;
+  }
+  return {frontCard:place(frontSrc),backCard:place(backSrc),W,H};
+}
+async function convertEhs(){
+  const files=[...queues.EHS];
+  if(!files.length){statusEl.textContent="Choose File first for EHS Card";return false;}
+  for(const file of files){
+    statusEl.textContent="Converting EHS Card: "+file.name+" ...";
+    const data=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data}).promise; // validate before charging
+    // render at higher scale than the shared cap for letter/QR clarity
+    const page=await pdf.getPage(1),vp=page.getViewport({scale:10});
+    const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    const cctx=c.getContext("2d");cctx.fillStyle="white";cctx.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:cctx,viewport:vp}).promise;
+    const {frontCard,backCard,W,H}=ehsCardPair(c);
+    const gapSide=64;
+    const merged=document.createElement("canvas");
+    merged.width=W*2+gapSide;merged.height=H;
+    const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
+    mx.imageSmoothingEnabled=true;mx.imageSmoothingQuality="high";
+    mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
+    const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+    const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+    const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    ax.drawImage(frontCard,cx,cy,cw,ch);
+    ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
+    ax.strokeStyle="#999";ax.lineWidth=2;
+    ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
+    const mergedBlob=await canvasJpegBlob(merged,0.98);
+    const frontBlob=await canvasJpegBlob(frontCard,0.98);
+    const backBlob=await canvasJpegBlob(backCard,0.98);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+    await chargeOne("EHS"); // 1 point per PDF, after successful generation
+    const base=baseName(file.name);
+    await downloadBlob(mergedBlob,base+"_ehs_side_by_side.jpg");
+    await downloadBlob(frontBlob,base+"_ehs_front.jpg");
+    await downloadBlob(backBlob,base+"_ehs_back.jpg");
+    await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),base+"_ehs_A4.pdf");
+    statusEl.textContent=file.name+": EHS Card Side-by-Side/Front/Back/A4 Done!";
+    if(pdf.destroy)await pdf.destroy();
+    queues.EHS=queues.EHS.filter(x=>x!==file);renderLists();
   }
   return true;
 }
