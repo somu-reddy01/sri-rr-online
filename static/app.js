@@ -368,12 +368,38 @@ function copyOcrText(){
   if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(()=>statusEl.textContent="Text copied!");
   else{document.execCommand("copy");statusEl.textContent="Text copied!";}
 }
-// ---- OCR quality: preprocess + PSM 4 + garbage filter (Image to Text & PDF OCR Editor) ----
-function ocrPreprocessCanvas(src,sharpen){
+// ---- OCR quality: document crop + any-direction + multi-pass clean (Image to Text & PDF OCR Editor) ----
+function ocrDocumentCrop(src){
+  try{
+    const sw=Math.min(225,src.width),sh=Math.max(1,Math.round(src.height*sw/src.width));
+    const c=document.createElement("canvas");c.width=sw;c.height=sh;
+    const ctx=c.getContext("2d");ctx.drawImage(src,0,0,sw,sh);
+    const d=ctx.getImageData(0,0,sw,sh).data;
+    const rowF=new Float32Array(sh),colF=new Float32Array(sw);
+    for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){
+      const i=(y*sw+x)*4,mx=Math.max(d[i],d[i+1],d[i+2]),mn=Math.min(d[i],d[i+1],d[i+2]);
+      if(mx>150&&mx-mn<70){rowF[y]++;colF[x]++;}
+    }
+    let y0=-1,y1=-1,x0=-1,x1=-1;
+    for(let y=0;y<sh;y++)if(rowF[y]/sw>0.45){if(y0<0)y0=y;y1=y;}
+    for(let x=0;x<sw;x++)if(colF[x]/sh>0.25){if(x0<0)x0=x;x1=x;}
+    if(y0<0||x0<0||y1-y0<sh*0.2||x1-x0<sw*0.2)return src;
+    const padX=src.width*0.015,padY=src.height*0.015;
+    const cx0=Math.max(0,Math.floor(x0/sw*src.width-padX)),cy0=Math.max(0,Math.floor(y0/sh*src.height-padY));
+    const cx1=Math.min(src.width,Math.ceil((x1+1)/sw*src.width+padX)),cy1=Math.min(src.height,Math.ceil((y1+1)/sh*src.height+padY));
+    const cw=cx1-cx0,ch=cy1-cy0;
+    if(cw<src.width*0.35||ch<src.height*0.35||cw*ch>src.width*src.height*0.98)return src;
+    const out=document.createElement("canvas");out.width=cw;out.height=ch;
+    out.getContext("2d").drawImage(src,cx0,cy0,cw,ch,0,0,cw,ch);
+    return out;
+  }catch(e){return src;}
+}
+function ocrPreprocessCanvas(srcIn,sharpen,maxLong,colorMode){
+  const src=ocrDocumentCrop(srcIn);
+  const cap=maxLong||3200;
   const longSide=Math.max(src.width,src.height);
-  let scale=1;
-  if(longSide<3200)scale=Math.min(2.2,3200/longSide);
-  else if(longSide>3600)scale=3600/longSide;
+  let scale=cap/longSide;
+  if(scale>3)scale=3;
   const w=Math.max(1,Math.round(src.width*scale)),h=Math.max(1,Math.round(src.height*scale));
   const c=document.createElement("canvas");c.width=w;c.height=h;
   const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,w,h);
@@ -387,29 +413,20 @@ function ocrPreprocessCanvas(src,sharpen){
     gray[p]=g;hist[Math.max(0,Math.min(255,Math.round(g)))]++;
   }
   const pct=q=>{let need=w*h*q,acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>=need)return v;}return 255;};
-  // auto-crop blank margins: trim edge rows/cols with almost no ink (max 12% per side)
-  const inkThresh=Math.max(40,pct(0.9)-70);
-  const rowInk=new Float32Array(h),colInk=new Float32Array(w);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(gray[y*w+x]<inkThresh){rowInk[y]++;colInk[x]++;}
-  let y0=0,y1=h-1,x0=0,x1=w-1;
-  const maxTrimY=Math.floor(h*0.12),maxTrimX=Math.floor(w*0.12);
-  while(y0<maxTrimY&&rowInk[y0]/w<0.0015)y0++;
-  while(h-1-y1<maxTrimY&&rowInk[y1]/w<0.0015)y1--;
-  while(x0<maxTrimX&&colInk[x0]/h<0.0015)x0++;
-  while(w-1-x1<maxTrimX&&colInk[x1]/h<0.0015)x1--;
-  if(x1>x0+50&&y1>y0+50&&(x0||y0||x1<w-1||y1<h-1)){
-    const cw=x1-x0+1,ch=y1-y0+1,cropped=new Float32Array(cw*ch);
-    for(let y=0;y<ch;y++)cropped.set(gray.subarray((y0+y)*w+x0,(y0+y)*w+x0+cw),y*cw);
-    return ocrFinishCanvas(cropped,cw,ch,pct,sharpen);
+  const lo=pct(0.01),hi=Math.max(lo+10,pct(0.99)),gain=255/(hi-lo);
+  if(colorMode){
+    for(let i=0,p=0;i<d.length;i+=4,p++){
+      let r=(d[i]-lo)*gain,g=(d[i+1]-lo)*gain,b=(d[i+2]-lo)*gain;
+      const m=(r+g+b)/3;
+      d[i]=Math.max(0,Math.min(255,m+(r-m)*1.15));
+      d[i+1]=Math.max(0,Math.min(255,m+(g-m)*1.15));
+      d[i+2]=Math.max(0,Math.min(255,m+(b-m)*1.15));
+    }
+    ctx.putImageData(img,0,0);
+    return c;
   }
-  return ocrFinishCanvas(gray,w,h,pct,sharpen);
-}
-function ocrFinishCanvas(gray,w,h,pct,sharpen){
-  // contrast stretch (2%-98% percentile) to full black-white range
-  const lo=pct(0.02),hi=Math.max(lo+10,pct(0.98)),gain=255/(hi-lo);
   for(let p=0;p<gray.length;p++)gray[p]=Math.max(0,Math.min(255,(gray[p]-lo)*gain));
   if(sharpen){
-    // mild unsharp mask (box blur radius 2) for text clarity, no halos
     const blur=new Float32Array(gray.length),tmp=new Float32Array(gray.length),r=2;
     for(let y=0;y<h;y++){let acc=0;const row=y*w;
       for(let x=-r;x<=r;x++)acc+=gray[row+Math.max(0,Math.min(w-1,x))];
@@ -420,22 +437,20 @@ function ocrFinishCanvas(gray,w,h,pct,sharpen){
       for(let y=0;y<h;y++){blur[y*w+x]=acc/(2*r+1);
         acc+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x];}}
     for(let p=0;p<gray.length;p++)
-      gray[p]=Math.max(0,Math.min(255,gray[p]+0.55*(gray[p]-blur[p])));
+      gray[p]=Math.max(0,Math.min(255,gray[p]+0.6*(gray[p]-blur[p])));
   }
-  const c=document.createElement("canvas");c.width=w;c.height=h;
-  const ctx=c.getContext("2d"),img=ctx.createImageData(w,h),d=img.data;
   for(let p=0,i=0;p<gray.length;p++,i+=4){d[i]=d[i+1]=d[i+2]=gray[p];d[i+3]=255;}
   ctx.putImageData(img,0,0);
   return c;
 }
-function ocrCleanResult(data){
-  const alnumCount=t=>(t.match(/[A-Za-z0-9\u0C00-\u0C7F]/g)||[]).length;
+function ocrCleanResult(data,strict){
+  const alnumCount=t=>(t.match(/[A-Za-z0-9\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/g)||[]).length;
   let score=0,kept=0,garbage=0,confSum=0;
+  const minWord=strict?45:35,minLine=strict?55:45;
   const keepWord=wd=>{
     const t=(wd.text||"").trim();if(!t)return false;
     const al=alnumCount(t);
-    if(al===0){garbage++;return false;}
-    if(wd.confidence<35&&(al<=2||al/t.length<0.5)){garbage++;return false;}
+    if(al===0||wd.confidence<minWord||(wd.confidence<55&&al<=2)){garbage++;return false;}
     return true;
   };
   let lines=[];
@@ -445,22 +460,25 @@ function ocrCleanResult(data){
       if(!ws.length)return "";
       const avg=ws.reduce((s,x)=>s+x.confidence,0)/ws.length;
       const joined=ws.map(x=>x.text.trim()).join(" ");
-      if(avg<40&&alnumCount(joined)/Math.max(1,joined.length)<0.6){garbage+=ws.length;return "";}
-      if(ws.length===1&&joined.length<=3&&avg<65&&!/\d/.test(joined)){garbage++;return "";}
+      if(avg<minLine||alnumCount(joined)/Math.max(1,joined.length)<0.55){garbage+=ws.length;return "";}
+      if(ws.length===1&&joined.length<=3&&avg<(strict?75:65)&&!/\d/.test(joined)){garbage++;return "";}
       ws.forEach(x=>{kept++;confSum+=x.confidence;
         if(x.confidence>=50)score+=x.confidence*(1+Math.log(Math.max(1,x.text.trim().length)));});
       return joined;
     }).filter(x=>x.trim());
   }
   if(!lines.length&&data.text){
-    lines=data.text.split("\n").map(x=>x.trim()).filter(x=>{
-      if(!x)return false;
-      return alnumCount(x)/x.length>=0.4;
-    });
+    lines=data.text.split("\n").map(x=>x.trim()).filter(x=>x&&alnumCount(x)/x.length>=0.5);
     kept=lines.join(" ").split(/\s+/).filter(Boolean).length;
   }
-  const text=lines.join("\n").replace(/\n{3,}/g,"\n\n").trim();
-  return {text,score:score-garbage*8,meanConf:kept?confSum/kept:0,kept,garbage};
+  let text=lines.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+  if(!text&&data.text){
+    const raw=data.text.split("\n").map(x=>x.trim()).filter(x=>alnumCount(x)>=3);
+    if(raw.length){text=raw.join("\n");kept=raw.join(" ").split(/\s+/).filter(Boolean).length;}
+  }
+  const kw=["government","india","address","female","male","date","enrolment","enrollment","unique","identification","authority","aadhaar","vid","birth","issue","signature","valid","uidai"];
+  const lower=text.toLowerCase(),kwHits=kw.filter(k=>lower.includes(k)).length;
+  return {text,score:score-garbage*15+kwHits*250,meanConf:kept?confSum/kept:0,kept,garbage,kwHits};
 }
 let ocrWorkerPromise=null,ocrProgressLabel="";
 function getOcrWorker(Tesseract){
@@ -471,32 +489,66 @@ function getOcrWorker(Tesseract){
   }).catch(e=>{ocrWorkerPromise=null;throw e;});
   return ocrWorkerPromise;
 }
-async function ocrRecognizePsm4(Tesseract,canvas,label){
+async function ocrRecognizePsm4(Tesseract,canvas,label,psm){
   ocrProgressLabel=label;
   const worker=await getOcrWorker(Tesseract);
+  const image=canvas.toDataURL?canvas.toDataURL("image/jpeg",0.92):canvas;
+  const strict=String(psm||"4")==="11";
   if(worker){
-    await worker.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1",user_defined_dpi:"300"});
-    const result=await worker.recognize(canvas);
-    return ocrCleanResult(result.data||{});
+    await worker.setParameters({tessedit_pageseg_mode:String(psm||"4"),preserve_interword_spaces:"1",user_defined_dpi:"300"});
+    const result=await worker.recognize(image);
+    return ocrCleanResult(result.data||{},strict);
   }
-  const result=await Tesseract.recognize(canvas,"eng+tel",{
-    tessedit_pageseg_mode:"4",preserve_interword_spaces:"1",user_defined_dpi:"300",
+  const result=await Tesseract.recognize(image,"eng+tel",{
+    tessedit_pageseg_mode:String(psm||"4"),preserve_interword_spaces:"1",user_defined_dpi:"300",
     logger:m=>{if(m.status==="recognizing text")
       statusEl.textContent="OCR reading: "+label+" "+Math.round((m.progress||0)*100)+"%";}
   });
-  return ocrCleanResult(result.data||{});
+  return ocrCleanResult(result.data||{},strict);
+}
+function ocrRotateCanvas(src,deg){
+  if(!deg)return src;
+  const c=document.createElement("canvas");
+  const swap=deg===90||deg===270;
+  c.width=swap?src.height:src.width;c.height=swap?src.width:src.height;
+  const ctx=c.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height);
+  ctx.translate(c.width/2,c.height/2);ctx.rotate(deg*Math.PI/180);
+  ctx.drawImage(src,-src.width/2,-src.height/2);
+  return c;
 }
 async function ocrBestText(Tesseract,canvas,label){
-  statusEl.textContent="OCR reading: "+label+" (image clean chestunna)...";
-  let best=await ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(canvas,true),label);
-  // weak result ayithe mild variant (sharpen lekunda) kuda try chesi best score teesukuntam
-  if(best.meanConf<72||best.kept<8){
-    try{
-      const alt=await ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(canvas,false),label);
-      if(alt.score>best.score)best=alt;
-    }catch(e){/* first result eh vadatham */}
+  // 1) Any-direction: quick PSM 11 pass per rotation (document-cropped, 1500px).
+  //    Sideways photos score far higher at the correct rotation, so compare all
+  //    unless upright is already unmistakably good.
+  let best=null,bestDeg=0;
+  const quick=async deg=>{
+    const r=await ocrRecognizePsm4(Tesseract,
+      ocrPreprocessCanvas(ocrRotateCanvas(canvas,deg),true,1500),
+      label+(deg?" (rotate "+deg+")":""),"11");
+    if(!best||r.score>best.score){best=r;bestDeg=deg;}
+    return r;
+  };
+  statusEl.textContent="OCR reading: "+label+" (direction check chestunna)...";
+  const first=await quick(0);
+  if(!(first.score>4500&&first.meanConf>=80&&first.kwHits>=1)){
+    for(const deg of [90,270,180]){try{await quick(deg);}catch(e){/* next rotation */}}
   }
-  return best.text;
+  // 2) Full-quality passes at the winning rotation; keep the cleanest result.
+  const oriented=ocrRotateCanvas(canvas,bestDeg);
+  const passes=[
+    ()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"4")
+  ];
+  if(!best||best.meanConf<85||best.kept<15)
+    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,false,3200,true),label+" (colour)","4"));
+  if(!best||best.kept<12)
+    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"11"));
+  for(const fn of passes){
+    try{
+      const alt=await fn();
+      if(alt.score>best.score)best=alt;
+    }catch(e){/* keep quick result */}
+  }
+  return best?best.text:"";
 }
 async function convertImageToText(){
   const files=[...queues.IMG_TEXT];
