@@ -3,7 +3,7 @@ const MODES=[["CP_FB","Front + Back"],["CP_SINGLE","Single Image (A4 Full Page)"
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
 ["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
-const MODE_HINTS={RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
+const MODE_HINTS={DL:"DL PDF front/back JPG + side-by-side A4 PDF • 1 point / PDF",RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
@@ -764,6 +764,24 @@ async function convertPdfToDocument(){
   }
   return true;
 }
+// DL A4 PDF (29 Dec 2026): front left / back right side-by-side on one
+// portrait A4 page, PVC card size (1011x641 @300dpi) with cut border,
+// same layout as Senior/CGHS/EHS/PM-JAY A4. Front/back JPGs alage untayi.
+async function dlSideBySideA4Pdf(cards){
+  const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
+  const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
+  const cw=1011,ch=641,gap=140,cy=300;
+  const shown=cards.slice(0,2);
+  const cx=(2480-(shown.length>1?cw*2+gap:cw))/2;
+  ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+  shown.forEach((card,i)=>ax.drawImage(card,cx+i*(cw+gap),cy,cw,ch));
+  ax.strokeStyle="#999";ax.lineWidth=2;
+  shown.forEach((card,i)=>ax.strokeRect(cx+i*(cw+gap),cy,cw,ch));
+  const blob=await canvasJpegBlob(a4,0.95);
+  if(!blob)throw new Error("DL A4 PDF generate avvaledu. Points deduct avvaledu.");
+  return buildImagesPdf([{jpeg:new Uint8Array(await blob.arrayBuffer()),
+    width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
+}
 async function convertMode(mode){
   previewMode=mode;
   if(mode==="IMG_TEXT")return convertImageToText();
@@ -794,7 +812,6 @@ async function convertMode(mode){
     statusEl.textContent="Converting "+mode+": "+file.name+" ...";
     const data=await file.arrayBuffer();
     const pdf=await pdfjsLib.getDocument({data}).promise; // validate PDF before charging
-    await chargeOne(mode); // 1 point per document; throws if balance is 0
     let parts=[];
     if(mode==="DL"||mode==="RC"){
       const pages=Math.min(2,pdf.numPages);
@@ -811,9 +828,14 @@ async function convertMode(mode){
       else coords=[[c.width*0.05,c.height*0.11,c.width*0.47,c.height*0.30],[c.width*0.545,c.height*0.11,c.width*0.965,c.height*0.30]];
       parts=coords.map(b=>cropCanvas(c,b[0],b[1],b[2],b[3]));
     }
+    const cards=parts.map(toCard);
+    // DL: front/back JPGs tho patu side-by-side A4 PDF kuda (generate before charging)
+    const dlA4=(mode==="DL")?await dlSideBySideA4Pdf(cards):null;
+    await chargeOne(mode); // 1 point per document, after successful generation
     const base=file.name.replace(/\.pdf$/i,"");
-    for(let i=0;i<parts.length;i++)
-      await downloadCanvas(toCard(parts[i]),base+(i===0?"_front.jpg":"_back.jpg"));
+    for(let i=0;i<cards.length;i++)
+      await downloadCanvas(cards[i],base+(i===0?"_front.jpg":"_back.jpg"));
+    if(dlA4)await downloadBlob(new Blob([dlA4],{type:"application/pdf"}),base+"_DL_A4.pdf");
     if(pdf.destroy)await pdf.destroy();
     queues[mode]=queues[mode].filter(x=>x!==file);renderLists();
   }
