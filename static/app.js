@@ -1,4 +1,4 @@
-const MODES=[["CARDPHOTO","Image to Print"],["DL","Convert DL"],["RCAUTO","RC Auto Detect"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],["PMJAY","PM-JAY Card"],
+const MODES=[["CP_FB","Front + Back"],["CP_SINGLE","Single Image (A4 Full Page)"],["CP_FULL","Full Page Front + Back"],["CP_OCR","Image to Text (OCR)"],["DL","Convert DL"],["RCAUTO","RC Auto Detect"],["RC","Convert RC"],["RC2","RC Side by Side"],["RC3","RC Single Page Type"],["RC4","RC Side by Side Type Two"],["ABHA","Convert ABHA"],["VOTER","Convert Voter"],["SENIOR","Senior Citizen Card"],["CGHS","CGHS Card"],["EHS","EHS Card"],["PMJAY","PM-JAY Card"],
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
@@ -8,7 +8,7 @@ IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .
 PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
-AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",CARDPHOTO:"WhatsApp card photo front+back auto crop, print ready • 1 point",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
+AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",CP_FB:"Image to Print: card photo front+back auto crop, side-by-side print ready • 1 point",CP_SINGLE:"Image to Print: single image A4 full page print • 1 point",CP_FULL:"Image to Print: front+back side-by-side okka A4 page PDF, Portrait default / Landscape option • 1 point",CP_OCR:"Image to Print: photo nundi text, any direction, English + Telugu • 1 point",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
 PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 MODE_HINTS.PMJAY="PM-JAY / Ayushman Card PDF front/back side-by-side • 1 point / PDF";
@@ -19,7 +19,7 @@ const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
 
 const CATEGORIES=[
-{key:"imagetoprint",icon:"🖨️",name:"Image to Print",desc:"WhatsApp card photo front/back auto crop — print ready",price:"1 Point",modes:["CARDPHOTO"]},
+{key:"imagetoprint",icon:"🖨️",name:"Image to Print",desc:"Front+Back / Single A4 / Full Page / Image to Text — separate cards",price:"1 Point",modes:["CP_FB","CP_SINGLE","CP_FULL","CP_OCR"]},
 {key:"aadhaar",icon:"🆔",name:"Aadhaar",desc:"Aadhaar PVC Card",price:"1 Point",modes:["AADHAAR"]},
 {key:"dl",icon:"🪪",name:"DL",desc:"Driving Licence",price:"1 Point",modes:["DL"]},
 {key:"rc",icon:"🚗",name:"RC",desc:"Vehicle RC — Auto Detect + 4 types",price:"1 Point",modes:["RCAUTO","RC","RC2","RC3","RC4"]},
@@ -34,21 +34,34 @@ const CATEGORIES=[
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
-const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",CARDPHOTO:"🖨️",
+const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",CP_FB:"🖨️",CP_SINGLE:"📄",CP_FULL:"📑",CP_OCR:"🔤",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
 PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
+// Image to Print separate cards (29 Dec 2026): prathi option ki own card,
+// own upload / preview / convert / clear / top file list. Points matram
+// mundu laga ne server mode "CARDPHOTO" tho 1 point charge avuthundi.
+const CP_CARDS={
+ CP_FB:{kind:"frontback",slots:[["fb-front","Front"],["fb-back","Back"]]},
+ CP_SINGLE:{kind:"single",slots:[["single","Single"]]},
+ CP_FULL:{kind:"fullpage",slots:[["full-front","Front"],["full-back","Back"]]},
+ CP_OCR:{kind:"ocr",slots:[["ocr","Image"]]}};
+function cpModeForSlot(slot){for(const m in CP_CARDS)
+  if(CP_CARDS[m].slots.some(([x])=>x===slot))return m;return null;}
+function cpSlotLabel(slot){const m=cpModeForSlot(slot);
+  const f=m?CP_CARDS[m].slots.find(([x])=>x===slot):null;return f?f[1]:"Photo";}
 MODE_ICONS.PMJAY="🏥";
 function convertLabel(m){const l=MODE_LABELS[m];return l.startsWith("Convert ")?l:"Convert "+l.replace(/^Generate /,"");}
 function svcCard(m){
  return `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
- ((m==="QR"||m==="AGE"||m==="CARDPHOTO")?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
+ `<div class="file-list" id="list-${m}"></div>`+
+ ((m==="QR"||m==="AGE"||CP_CARDS[m])?"":`<button class="choose" onclick="pick('${m}',true)">Choose File</button>`+
  `<button class="add" onclick="pick('${m}',false)">Add File</button>`)+
  extraControls(m)+
  `<button class="convert" onclick="convertOne('${m}')">${convertLabel(m)}</button>`+
+ `<button type="button" class="clear-btn" onclick="clearConverter('${m}')" title="Files, preview, output clear cheyyi">✕ Clear</button>`+
  `<div class="output-preview" id="preview-${m}" style="display:none;margin-top:10px"></div>`+
- (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+
- `<div class="file-list" id="list-${m}"></div></div>`;
+ (MODE_HINTS[m]?`<div class="small">${MODE_HINTS[m]}</div>`:"")+`</div>`;
 }
 function catCard(c){
  return `<div class="cat-card" onclick="openCategory('${c.key}')"><div class="icon">${c.icon}</div>`+
@@ -252,7 +265,77 @@ fileInput.addEventListener("change",()=>{
   statusEl.textContent=files.length?pendingMode+": "+queues[pendingMode].length+" file(s) ready"
     :(wantImage?"No image selected":"No PDF selected");
 });
-function renderLists(){for(const [m] of MODES)$("list-"+m).innerHTML=queues[m].map(x=>esc(x.name)).join("<br>");}
+function fileChip(label,name,onclick){
+  return `<span class="file-chip"><span class="file-chip-name">${label?esc(label)+": ":""}${esc(name)}</span>`+
+   `<button type="button" class="file-remove" onclick="${onclick}" title="Ee file remove cheyyi" aria-label="Remove ${esc(name)}">×</button></span>`;
+}
+function renderLists(){
+  for(const [m] of MODES){
+    const box=$("list-"+m);if(!box)continue;
+    if(CP_CARDS[m]){
+      // Ee card files matrame top list lo (× remove tho).
+      let html="";
+      try{for(const [slot,label] of CP_CARDS[m].slots){
+        const st=(typeof cardPhoto!=="undefined")?cardPhoto[slot]:null;
+        if(st&&st.file)html+=fileChip(label,st.file.name,`removeCardPhoto('${slot}')`);
+      }}catch(e){}
+      box.innerHTML=html;
+    }else{
+      box.innerHTML=queues[m].map((x,i)=>fileChip("",x.name,`removeFile('${m}',${i})`)).join("");
+    }
+  }
+}
+function removeFile(mode,index){
+  if(busy){statusEl.textContent="Conversion jarugutundi buddie, ayyaka remove cheyyi.";return;}
+  if(!queues[mode]||index<0||index>=queues[mode].length)return;
+  const removed=queues[mode].splice(index,1)[0];
+  if(mode==="AADHAAR"){
+    const pwEl=$("opt-aadhaar-pw");
+    if(pwEl&&pwEl.value===aadhaarPwAuto){
+      aadhaarPwAuto=queues[mode].length?aadhaarPwFromName(queues[mode][0].name):"";
+      pwEl.value=aadhaarPwAuto;
+    }
+  }
+  renderLists();
+  statusEl.textContent=removed.name+" remove chesanu. "+queues[mode].length+" file(s) ready — remaining files process avuthayi.";
+}
+function removeCardPhoto(side){
+  if(busy){statusEl.textContent="Conversion jarugutundi buddie, ayyaka remove cheyyi.";return;}
+  const st=cardPhoto[side];if(!st)return;
+  if(st.url)URL.revokeObjectURL(st.url);
+  cardPhoto[side]=null;
+  renderCardPhotoPreview(side);renderLists();
+  statusEl.textContent=cpSlotLabel(side)+" photo remove chesanu buddie.";
+}
+function clearConverter(mode){
+  if(busy){statusEl.textContent="Conversion jarugutundi buddie, ayyaka Clear cheyyi.";return;}
+  if(queues[mode])queues[mode]=[];
+  const box=$("preview-"+mode);
+  if(box){box.innerHTML="";box.style.display="none";}
+  try{if(previewUrls[mode]){URL.revokeObjectURL(previewUrls[mode]);delete previewUrls[mode];}}catch(e){}
+  if(mode==="IMG_TEXT"){const t=$("ocrText");if(t)t.value="";}
+  if(mode==="OCR_EDITOR"){const t=$("opt-ocreditor-text");if(t)t.value="";}
+  if(mode==="AADHAAR"){aadhaarPwAuto="";const pwEl=$("opt-aadhaar-pw");if(pwEl)pwEl.value="";}
+  if(mode==="QR"){
+    for(const id of ["opt-qr-text","opt-qr-name","opt-qr-amount"]){const el=$(id);if(el)el.value="";}
+    const r=$("qrResult");if(r)r.innerHTML="";
+  }
+  if(mode==="AGE"){
+    const d=$("opt-age-dob");if(d)d.value="";
+    const r=$("ageResult");if(r)r.innerHTML="";
+  }
+  if(CP_CARDS[mode]){
+    for(const [slot] of CP_CARDS[mode].slots){
+      const st=cardPhoto[slot];
+      if(st&&st.url)URL.revokeObjectURL(st.url);
+      cardPhoto[slot]=null;renderCardPhotoPreview(slot);
+    }
+    if(mode==="CP_OCR"){const t=$("opt-cardphoto-ocr-text");if(t)t.value="";}
+    if(mode==="CP_FULL"){const o=$("opt-cardphoto-full-orient");if(o)o.value="portrait";}
+  }
+  renderLists();
+  statusEl.textContent=(MODE_LABELS[mode]||mode)+" clear chesanu buddie — files, preview, output anni clear.";
+}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const NO_CHARGE_MSG=document.getElementById("pts")?" Points deduct avvaledu.":"";
 let previewMode=null;const previewUrls={};
@@ -701,7 +784,7 @@ async function convertMode(mode){
   if(mode==="CGHS")return convertCghs();
   if(mode==="EHS")return convertEhs();
   if(mode==="PMJAY")return convertPmjay();
-  if(mode==="CARDPHOTO")return convertCardPhoto();
+  if(CP_CARDS[mode])return convertCardPhoto(mode);
   if(mode==="RCAUTO")return convertRcAuto();
   if(mode==="QR")return convertQr();
   if(mode==="AGE")return calcAge();
@@ -841,10 +924,28 @@ async function convertOne(mode){
 }
 async function convertAll(){
   if(busy)return;
-  if(!MODES.some(([m])=>queues[m].length)&&!((cardPhoto.front&&cardPhoto.back)||cardPhoto.single)){statusEl.textContent="Choose File first";alert("Choose File first");return;}
+  // Image to Print separate cards: ready unna cards anni convert avuthayi,
+  // Front/Back okkate upload chesina incomplete card skip avuthundi.
+  const cpReady=Object.keys(CP_CARDS).filter(m=>
+    CP_CARDS[m].slots.every(([slot])=>cardPhoto[slot]));
+  const cpIncomplete=Object.keys(CP_CARDS).filter(m=>
+    !cpReady.includes(m)&&CP_CARDS[m].slots.some(([slot])=>cardPhoto[slot]));
+  const hasQueue=MODES.some(([m])=>queues[m].length);
+  if(!hasQueue&&!cpReady.length){
+    const msg=cpIncomplete.length
+      ?"Front + Back rendu upload cheyyi buddie, appude Convert All work avuthundi."
+      :"Choose File first";
+    statusEl.textContent=msg;alert(msg);return;
+  }
   busy=true;
-  try{for(const [m] of MODES){if(queues[m].length)await convertMode(m);}if((cardPhoto.front&&cardPhoto.back)||cardPhoto.single)await convertCardPhoto();statusEl.textContent="Done! All conversions";}
-  catch(e){console.error(e);statusEl.textContent=friendlyError(e);if(e.status===402)alert(e.message);}
+  try{
+    for(const [m] of MODES){if(queues[m].length)await convertMode(m);}
+    for(const m of cpReady)await convertMode(m);
+    statusEl.textContent="Done! All conversions"+
+      (cpIncomplete.length?" ("+cpIncomplete.map(m=>MODE_LABELS[m]).join(", ")+
+        " incomplete — skip chesanu)":"");
+  }catch(e){console.error(e);statusEl.textContent=friendlyError(e);
+    if(e.status===402)alert(e.message);}
   busy=false;
 }
 
@@ -880,15 +981,31 @@ function extraControls(m){
     `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
   if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
-  if(m==="CARDPHOTO")return `<label style="font-size:14px;font-weight:bold">Mode</label>`+
-    `<select id="opt-cardphoto-mode" ${inp} onchange="cardPhotoModeChange()"><option value="frontback" selected>Front + Back</option><option value="single">Single Image (A4 Full Page)</option><option value="fullpage">Full Page Front + Back (2 A4 Pages)</option></select>`+
-    `<label style="font-size:14px;font-weight:bold">AI Detection / Enhance (Built-in Offline AI)</label>`+
-    `<select id="opt-cardphoto-ai" ${inp}><option value="on" selected>AI On — Offline, internet avasaram ledu</option><option value="off">AI Off (Normal detection)</option></select>`+
-    `<div id="cardphoto-frontback"><button type="button" class="choose" onclick="pickCardPhoto('front')">Upload Front Photo</button>`+
-    `<button type="button" class="add" onclick="pickCardPhoto('back')">Upload Back Photo</button></div>`+
-    `<div id="cardphoto-single-wrap" style="display:none"><button type="button" class="choose" onclick="pickCardPhoto('single')">Upload Single Image</button></div>`+
-    `<div id="cardphoto-front"></div><div id="cardphoto-back"></div><div id="cardphoto-single"></div>`+
-    `<div style="font-size:12px;margin:2px">Any card photo: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, drag chestunte magnifier vastundi. Rotate Left/Right + fine angle slider kuda undi. Single Image / Full Page Front+Back: A4 paper preview lo image vastundi — image ni drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi, Keep Aspect + Rotate kuda undi. Output preview layout exact ga A4 JPG + PDF vastundi. AI built-in offline — internet lekunda work avuthundi.</div>`;
+  if(CP_CARDS[m]){
+    const kind=CP_CARDS[m].kind;
+    const ai=(kind==="ocr")?"":
+      `<label style="font-size:14px;font-weight:bold">AI Detection / Enhance (Built-in Offline AI)</label>`+
+      `<select id="opt-cardphoto-ai-${m}" ${inp}><option value="on" selected>AI On — Offline, internet avasaram ledu</option><option value="off">AI Off (Normal detection)</option></select>`;
+    const orient=(kind!=="fullpage")?"":
+      `<label style="font-size:14px;font-weight:bold">Page Orientation</label>`+
+      `<select id="opt-cardphoto-full-orient" ${inp}><option value="portrait" selected>Portrait A4 (Default)</option><option value="landscape">Landscape A4</option></select>`;
+    const uploads=CP_CARDS[m].slots.map(([slot,label],i)=>
+      `<button type="button" class="${i?"add":"choose"}" onclick="pickCardPhoto('${slot}')">Upload ${kind==="ocr"?"Image for Text":kind==="single"?"Single Image":label+" Photo"}</button>`).join("");
+    const previews=CP_CARDS[m].slots.map(([slot])=>`<div id="cardphoto-${slot}"></div>`).join("");
+    const ocrBox=(kind!=="ocr")?"":
+      `<textarea id="opt-cardphoto-ocr-text" rows="10" placeholder="OCR text ikkada vastundi. Edit chesi download cheyyi." style="width:92%;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"></textarea>`+
+      `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt','opt-cardphoto-ocr-text')">Download TXT</button>`+
+      `<button type="button" class="choose" onclick="downloadOcrEditor('doc','opt-cardphoto-ocr-text')">Download DOC</button>`+
+      `<button type="button" class="choose" onclick="downloadOcrEditor('pdf','opt-cardphoto-ocr-text')">Download PDF</button></div>`;
+    const help={
+      frontback:"Any card photo front + back separate ga upload cheyyi: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, magnifier vastundi. Rotate Left/Right + fine angle kuda undi. Output PDF matrame: Front + Back side-by-side okka A4 PDF page lo. Separate images download avvavu.",
+      single:"Single image A4 paper preview lo vastundi — image drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi. Portrait A4 preview, output exact ga A4 PDF matrame. Separate image download avvadu.",
+      fullpage:"Front + Back side-by-side okka A4 page lone: Front left, Back right. Page Orientation default Portrait A4; kavali ante Landscape A4 select cheyyi. Upload cheyyagane direct full image preview vastundi — andulo corners / edges drag chesi crop cheyyi, separate Crop Corners step ledu. Output 1-page A4 PDF matrame, separate images levu.",
+      ocr:"Photo upload cheyyi, any direction auto detect, English + Telugu text edit chesi TXT/DOC/PDF download cheyachu (first time internet kavali)."
+    }[kind];
+    return ai+orient+`<div>${uploads}</div>`+previews+ocrBox+
+      `<div style="font-size:12px;margin:2px">${help} AI built-in offline — internet lekunda work avuthundi.</div>`;
+  }
   if(m==="QR")return `<input id="opt-qr-text" placeholder="Text / UPI ID / link" ${inp}><br><input id="opt-qr-name" placeholder="Name (UPI, optional)" ${inp}><br><input id="opt-qr-amount" type="number" placeholder="Amount Rs (optional)" ${inp}><div id="qrResult"></div>`;
   if(m==="AGE")return `<input id="opt-age-dob" type="date" ${inp}><div id="ageResult" style="font-weight:bold;margin:6px"></div>`;
   return "";
@@ -1416,8 +1533,8 @@ async function convertOcrEditor(){
   }
   return true;
 }
-async function downloadOcrEditor(kind){
-  const box=$("opt-ocreditor-text");const text=box?box.value.trim():"";
+async function downloadOcrEditor(kind,boxId){
+  const box=$(boxId||"opt-ocreditor-text");const text=box?box.value.trim():"";
   if(!text){statusEl.textContent="Mundu OCR convert cheyyi buddie, text raledu.";return;}
   previewMode="OCR_EDITOR";
   if(kind==="txt"){await downloadBlob(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}),"ocr-edited.txt");return;}
@@ -2613,12 +2730,9 @@ async function convertPmjay(){
 // Any card type: upload front photo + back photo separately, card corners
 // auto-detected (tilted / hand / background ok), perspective aligned to
 // card size, print-enhanced. Corners can be dragged in the preview if the
-// auto crop is off. Output front/back JPG + side-by-side JPG + A4 PDF.
-const cardPhoto={front:null,back:null,single:null};
-function cardPhotoModeChange(){const m=$("opt-cardphoto-mode");const single=m&&m.value==="single";const fb=$("cardphoto-frontback"),sw=$("cardphoto-single-wrap");if(fb)fb.style.display=single?"none":"";if(sw)sw.style.display=single?"":"none";
-  for(const side of ["front","back"]){const b=$("cardphoto-"+side);if(b)b.style.display=single?"none":"";}
-  const sb=$("cardphoto-single");if(sb)sb.style.display=single?"":"none";
-  for(const side of ["front","back","single"])if(cardPhoto[side]){cpEnsureMode(side);renderCardPhotoPreview(side);}}
+// auto crop is off. Output A4 PDF matrame (print cards).
+const cardPhoto={};
+for(const m in CP_CARDS)for(const [slot] of CP_CARDS[m].slots)cardPhoto[slot]=null;
 // Built-in Offline AI detection/enhance (28 Dec 2026): NO CDN, NO internet.
 // Detection = smart card detector + edge-contour second opinion when the
 // main detector falls back to a full-frame quad. Enhance = pure-JS CLAHE
@@ -2874,16 +2988,15 @@ function pickCardPhoto(side){
     try{
       const loaded=await loadImageFile(file);
       const detCanvas=imageToCanvas(loaded,512);
-      const aiSel=$("opt-cardphoto-ai");
+      const aiSel=$("opt-cardphoto-ai-"+cpModeForSlot(side));
       const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
-      const modeSel=$("opt-cardphoto-mode");
-      const isDoc=side==="single"||(modeSel&&modeSel.value==="fullpage");
+      const isDoc=cpIsDocSide(side);
       const quad=aiOn?cpAiDetectOffline(detCanvas,isDoc?{doc:true}:null)
                      :detectCardQuad(detCanvas,isDoc?{doc:true}:null);
       // Document page sideways/upside-down unte auto upright rotate
       const autoRot=isDoc?cpDetectOrientation(detCanvas):0;
       if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
-      cardPhoto[side]={file,url:loaded.url,loaded,quad,rot:0,fine:0,previewUrl:null,doc:isDoc,view:isDoc?"a4":null,layout:null,docUrl:null,docAspect:null};
+      cardPhoto[side]={file,url:loaded.url,loaded,quad,rot:0,fine:0,previewUrl:null,doc:isDoc,view:side==="single"?"a4":null,layout:null,docUrl:null,docAspect:null};
       cpRefreshPreviewUrl(side);
       if(autoRot){
         const st0=cardPhoto[side];
@@ -2896,31 +3009,36 @@ function pickCardPhoto(side){
           p=>({x:p.x*dims.w,y:p.y*dims.h}))).map(p=>({x:p.x/dims.w,y:p.y/dims.h}));
         cpRefreshPreviewUrl(side);
       }
-      if(isDoc){cpGenerateDocPreview(side);cpLayoutInit(side);}
+      if(side==="single"){cpGenerateDocPreview(side);cpLayoutInit(side);}
       renderCardPhotoPreview(side);
-      statusEl.textContent=(side==="front"?"Front":side==="back"?"Back":"Single")+
+      statusEl.textContent=cpSlotLabel(side)+
         " photo ready."+(autoRot?" Auto rotate chesi upright chesanu.":"")+
-        (isDoc?" A4 paper preview lo image drag / corners-sides drag chesi size set cheyyi.":" Full image lo corners drag chesi adjust cheyyi, rotate kuda cheyachu.");
+        (side==="ocr"?" Convert Image to Text (OCR) click cheyyi, text vastundi.":side==="single"?" A4 paper preview lo image drag / corners-sides drag chesi size set cheyyi.":side.startsWith("full-")?" Direct full image preview lo corners / edges drag chesi crop cheyyi.":" Full image lo corners drag chesi adjust cheyyi, rotate kuda cheyachu.");
     }catch(e){statusEl.textContent=friendlyError(e);}
   };
   inp.click();
 }
 
-// ---- A4 layout editor (Single / Full Page Front+Back) ----
+// ---- A4 layout editor (Single matrame; Full Page direct full-image crop) ----
 // After selecting a file the image is shown on an A4 paper preview.
 // Retailer drags the image to move it and drags corners/sides to set
 // exactly how much of the paper it should occupy. Output renders the
 // same layout fractions on a real A4 canvas, so print = preview.
 function cpIsDocSide(side){
-  const m=$("opt-cardphoto-mode");
-  return side==="single"||(m&&m.value==="fullpage");
+  // Document detection / enhance kosam Single + Full Page rendu doc sides.
+  return side==="single"||side.startsWith("full-");
+}
+function cpUsesA4Editor(side){
+  // A4 layout editor Single ki matrame. Full Page Front+Back ki direct
+  // full image preview lone crop (Crop Corners step / button ledu).
+  return side==="single";
 }
 function cpEnsureMode(side){
   const st=cardPhoto[side];if(!st||!st.loaded)return;
   const docNeeded=cpIsDocSide(side);
   if(docNeeded===!!st.doc)return;
   const det=imageToCanvas(st.loaded,512);
-  const aiSel=$("opt-cardphoto-ai");
+  const aiSel=$("opt-cardphoto-ai-"+cpModeForSlot(side));
   const aiOn=!aiSel||aiSel.value!=="off";
   const quad=aiOn?cpAiDetectOffline(det,docNeeded?{doc:true}:null)
                  :detectCardQuad(det,docNeeded?{doc:true}:null);
@@ -2934,7 +3052,7 @@ function cpEnsureMode(side){
       .map(p=>({x:p.x/dims.w,y:p.y/dims.h}));
   }
   st.doc=docNeeded;st.docUrl=null;st.layout=null;
-  st.view=docNeeded?"a4":null;
+  st.view=cpUsesA4Editor(side)?"a4":null;
   cpRefreshPreviewUrl(side);
 }
 function cpGenerateDocPreview(side){
@@ -3220,9 +3338,15 @@ function cpRenderA4Editor(side,box,st){
 }
 function renderCardPhotoPreview(side){
   const box=$("cardphoto-"+side);if(!box)return;
+  renderLists(); // top file list (× remove) eppudu sync lo undali
   const st=cardPhoto[side];
   if(!st){box.innerHTML="";return;}
-  if(cpIsDocSide(side)&&st.view!=="crop"){cpRenderA4Editor(side,box,st);return;}
+  if(side==="ocr"){
+    box.innerHTML=`<img src="${st.previewUrl||st.url}" alt="OCR image" style="width:100%;height:auto;display:block;border-radius:8px">`+
+      `<div class="small">${esc(st.file.name)} — Image to Text (OCR): any direction auto detect, English + Telugu. Convert click cheyyi.</div>`;
+    return;
+  }
+  if(cpUsesA4Editor(side)&&st.view!=="crop"){cpRenderA4Editor(side,box,st);return;}
   const imgSrc=st.previewUrl||st.url;
   const pts=st.quad.map(p=>(p.x*100)+","+(p.y*100)).join(" ");
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
@@ -3243,7 +3367,7 @@ function renderCardPhotoPreview(side){
     `<input type="range" min="-15" max="15" step="0.5" value="${st.fine||0}" style="flex:1;min-width:110px" oninput="cpFineRotate('${side}',this.value)">`+
     `<span id="cp-fine-label-${side}" style="font-size:13px;font-weight:bold;min-width:44px">${(st.fine||0).toFixed(1)}°</span>`+
     `<button type="button" class="add" onclick="cpResetRotation('${side}')">Reset</button>`+
-    (cpIsDocSide(side)?`<button type="button" class="choose" onclick="cpSetView('${side}','a4')">📄 A4 Layout Preview</button>`:"")+`</div>`+
+    (cpUsesA4Editor(side)?`<button type="button" class="choose" onclick="cpSetView('${side}','a4')">📄 A4 Layout Preview</button>`:"")+`</div>`+
     `<div class="small">${esc(st.file.name)} — full image preview: corners / edges ekkadikaina drag cheyachu (touch / mouse), drag chestunte magnifier vastundi. Image meeda tap chesthe daggara corner akkadiki vastundi.</div>`;
   const wrap=box.querySelector(".cp-wrap");
   const poly=box.querySelector(".cp-poly");
@@ -3973,14 +4097,39 @@ function cpWarpDoc(src,st,longSide){
   const outH=asp>=1?Math.round(longSide/asp):longSide;
   return cpWarpEnhance(src,quadOrd,{doc:true,outW,outH});
 }
-async function convertCardPhoto(){
-  previewMode="CARDPHOTO";
-  const modeSel=$("opt-cardphoto-mode");
-  const fullPageMode=modeSel&&modeSel.value==="fullpage";
-  const singleMode=!fullPageMode&&((modeSel&&modeSel.value==="single")||
-    (cardPhoto.single&&!(cardPhoto.front&&cardPhoto.back)));
-  const aiSel=$("opt-cardphoto-ai");
+async function convertCardPhoto(mode){
+  mode=mode||"CP_FB";previewMode=mode;
+  const kind=CP_CARDS[mode].kind;
+  const fullPageMode=kind==="fullpage";
+  const singleMode=kind==="single";
+  const aiSel=$("opt-cardphoto-ai-"+mode);
   const aiOn=!aiSel||aiSel.value!=="off";   // built-in offline AI, no internet
+  if(kind==="ocr"){
+    // Image to Text inside Image to Print: same any-direction OCR pipeline.
+    if(!cardPhoto.ocr){
+      statusEl.textContent="Image to Text kosam image upload cheyyi buddie.";
+      return false;
+    }
+    statusEl.textContent="OCR library loading... (first time internet kavali)";
+    const Tesseract=await loadTesseract(); // before charging: CDN fail = no charge
+    const file=cardPhoto.ocr.file;
+    statusEl.textContent="Reading text (OCR): "+file.name+" ...";
+    const loaded=await loadImageFile(file); // validate before charging
+    let text="";
+    try{
+      let canvas=imageToCanvas(loaded,3500);
+      const rot=(cardPhoto.ocr.rot||0)+(cardPhoto.ocr.fine||0);
+      if(rot)canvas=cpRotateCanvas(canvas,rot);
+      text=await ocrBestText(Tesseract,canvas,file.name);
+    }finally{URL.revokeObjectURL(loaded.url);}
+    if(!text)throw new Error(file.name+": text kanipinchaledu. Clear photo try cheyyi. Points deduct avvaledu.");
+    await chargeOne("CARDPHOTO"); // 1 point, only after OCR succeeded
+    const box=$("opt-cardphoto-ocr-text");
+    if(box){box.value=(box.value.trim()?box.value.trim()+"\n\n":"")+"--- "+file.name+" ---\n"+text;box.focus();}
+    if(cardPhoto.ocr.url)URL.revokeObjectURL(cardPhoto.ocr.url);
+    cardPhoto.ocr=null;renderCardPhotoPreview("ocr");
+    return "Done! Image to Text ready. Text edit chesi TXT/DOC/PDF download cheyyi.";
+  }
   const warpSide=async(side,docMode)=>{
     const loaded=await loadImageFile(cardPhoto[side].file);
     try{
@@ -4035,28 +4184,53 @@ async function convertCardPhoto(){
       pageW:portrait?595.28:841.89,pageH:portrait?841.89:595.28,margin:0};
   };
   if(fullPageMode){
-    if(!cardPhoto.front||!cardPhoto.back){
+    if(!cardPhoto["full-front"]||!cardPhoto["full-back"]){
       statusEl.textContent="Full Page kosam Front photo + Back photo rendu upload cheyyi buddie.";
       return false;
     }
     statusEl.textContent="Image to Print (Full Page Front+Back): crop + align + enhance chestunnanu...";
-    const frontCard=await warpSide("front",true);
-    const backCard=await warpSide("back",true);
-    const frontPage=await a4PdfPage(frontCard,"front");
-    const backPage=await a4PdfPage(backCard,"back");
-    const pdf=buildImagesPdf([frontPage,backPage]);
-    const frontBlob=await canvasJpegBlob(frontPage.a4,0.95);
-    const backBlob=await canvasJpegBlob(backPage.a4,0.95);
+    const frontCard=await warpSide("full-front",true);
+    const backCard=await warpSide("full-back",true);
+    // Front left, Back right — side-by-side, rendu okka single A4
+    // page lone (top/bottom kadu). Page Orientation: default Portrait,
+    // user select chesthe Landscape. Direct full-image preview lo
+    // crop chesina quad eh warp ayyi ikkada vastundi.
+    const orientSel=$("opt-cardphoto-full-orient");
+    const portrait=!orientSel||orientSel.value!=="landscape";
+    const a4=document.createElement("canvas");
+    a4.width=portrait?2480:3508;a4.height=portrait?3508:2480;
+    const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,a4.width,a4.height);
+    ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
+    // Left/right margins mundu correct eh: margin 80, gap 80 rendu
+    // orientations lo alage. Portrait lo matrame top/bottom enlarge:
+    // paina/kinda margin 24, image height +20% previous original nunchi (width marchamu),
+    // Landscape alage unchanged. Letters cut avvavu.
+    const margin=80,gapHalf=80,marginY=portrait?24:80;
+    const boxW=(a4.width-margin*2-gapHalf)/2,boxH=a4.height-marginY*2;
+    const drawSide=(card,x0)=>{
+      // Half-page box loki fit chesi center chestundi. Portrait lo
+      // top/bottom height matrame 20% enlarge, boxH cap tho.
+      const s=Math.min(boxW/card.width,boxH/card.height);
+      const dw=Math.round(card.width*s);
+      let dh=Math.round(card.height*s*(portrait?1.20:1));
+      if(dh>boxH)dh=boxH;
+      ax.drawImage(card,Math.round(x0+(boxW-dw)/2),
+        Math.round(marginY+(boxH-dh)/2),dw,dh);
+    };
+    drawSide(frontCard,margin);
+    drawSide(backCard,margin+boxW+gapHalf);
+    const a4Blob=await canvasJpegBlob(a4,0.95);
+    const pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
+      width:a4.width,height:a4.height,pageW:portrait?595.28:841.89,pageH:portrait?841.89:595.28,margin:0}]);
     await chargeOne("CARDPHOTO"); // 1 point total, only after successful generation
-    await downloadBlob(frontBlob,"image_to_print_fullpage_front_A4.jpg");
-    await downloadBlob(backBlob,"image_to_print_fullpage_back_A4.jpg");
+    showOutputPreview(a4Blob,"image_to_print_fullpage_front_back_A4.pdf");
     await downloadBlob(new Blob([pdf],{type:"application/pdf"}),
       "image_to_print_fullpage_front_back_A4.pdf");
-    for(const side of ["front","back"]){
+    for(const side of ["full-front","full-back"]){
       if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
       cardPhoto[side]=null;renderCardPhotoPreview(side);
     }
-    return "Done! Full Page Front + Back (2 A4 Pages) ready.";
+    return "Done! Full Page Front + Back side-by-side okka "+(portrait?"Portrait":"Landscape")+" A4 page lo PDF ready.";
   }
   if(singleMode){
     if(!cardPhoto.single){
@@ -4065,54 +4239,45 @@ async function convertCardPhoto(){
     }
     statusEl.textContent="Image to Print (Single): crop + align + enhance chestunnanu...";
     const card=await warpSide("single",true);
-    // Single image: A4 preview lo set chesina layout exact ga A4 JPG + PDF.
+    // Single image: A4 preview lo set chesina layout exact ga A4 PDF matrame.
     const singlePage=await a4PdfPage(card,"single");
     const singleBlob=await canvasJpegBlob(singlePage.a4,0.95);
     const a4Pdf=buildImagesPdf([singlePage]);
     await chargeOne("CARDPHOTO"); // 1 point, only after successful generation
-    await downloadBlob(singleBlob,"image_to_print_single_A4.jpg");
+    showOutputPreview(singleBlob,"image_to_print_single_A4.pdf");
     await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),
       "image_to_print_single_A4.pdf");
     if(cardPhoto.single.url)URL.revokeObjectURL(cardPhoto.single.url);
     cardPhoto.single=null;renderCardPhotoPreview("single");
-    return "Done! Image to Print Single A4 layout JPG + PDF ready.";
+    return "Done! Image to Print Single A4 PDF ready.";
   }
-  if(!cardPhoto.front||!cardPhoto.back){
+  if(!cardPhoto["fb-front"]||!cardPhoto["fb-back"]){
     statusEl.textContent="Front photo + Back photo rendu upload cheyyi buddie.";
     return false;
   }
   statusEl.textContent="Image to Print: crop + align + enhance chestunnanu...";
   const cards={};
-  for(const side of ["front","back"])cards[side]=await warpSide(side);
-  const W=1600,H=1008,gapSide=64;
-  const merged=document.createElement("canvas");
-  merged.width=W*2+gapSide;merged.height=H;
-  const mx=merged.getContext("2d");mx.fillStyle="white";mx.fillRect(0,0,merged.width,H);
-  mx.drawImage(cards.front,0,0);mx.drawImage(cards.back,W+gapSide,0);
+  for(const side of ["fb-front","fb-back"])cards[side]=await warpSide(side);
+  const W=1600,H=1008;
   const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
   const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
   const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
   ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
-  ax.drawImage(cards.front,cx,cy,cw,ch);
-  ax.drawImage(cards.back,cx+cw+gapA4,cy,cw,ch);
+  ax.drawImage(cards["fb-front"],cx,cy,cw,ch);
+  ax.drawImage(cards["fb-back"],cx+cw+gapA4,cy,cw,ch);
   ax.strokeStyle="#999";ax.lineWidth=2;
   ax.strokeRect(cx,cy,cw,ch);ax.strokeRect(cx+cw+gapA4,cy,cw,ch);
-  const mergedBlob=await canvasJpegBlob(merged,0.98);
-  const frontBlob=await canvasJpegBlob(cards.front,0.98);
-  const backBlob=await canvasJpegBlob(cards.back,0.98);
   const a4Blob=await canvasJpegBlob(a4,0.95);
   const a4Pdf=buildImagesPdf([{jpeg:new Uint8Array(await a4Blob.arrayBuffer()),
     width:a4.width,height:a4.height,pageW:595.28,pageH:841.89,margin:0}]);
   await chargeOne("CARDPHOTO"); // 1 point, only after successful generation
-  await downloadBlob(mergedBlob,"image_to_print_side_by_side.jpg");
-  await downloadBlob(frontBlob,"image_to_print_front.jpg");
-  await downloadBlob(backBlob,"image_to_print_back.jpg");
+  showOutputPreview(a4Blob,"image_to_print_A4.pdf");
   await downloadBlob(new Blob([a4Pdf],{type:"application/pdf"}),"image_to_print_A4.pdf");
-  for(const side of ["front","back"]){
+  for(const side of ["fb-front","fb-back"]){
     if(cardPhoto[side]&&cardPhoto[side].url)URL.revokeObjectURL(cardPhoto[side].url);
     cardPhoto[side]=null;renderCardPhotoPreview(side);
   }
-  return "Done! Image to Print Side-by-Side/Front/Back/A4 ready.";
+  return "Done! Image to Print Front + Back A4 PDF ready.";
 }
 let qrLibPromise=null;
 function loadQrLib(){
