@@ -5,11 +5,11 @@ const MODES=[["CP_FB","Front + Back"],["CP_SINGLE","Single Image (A4 Full Page)"
 ["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
 const MODE_HINTS={DL:"DL PDF front/back JPG + side-by-side A4 PDF • 1 point / PDF",RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
-PASSPORT:"1 photo = 6/8/12/16 copies sheet • 1 point / photo",RESIZE:"Photo/Signature size + KB • 1 point / image",
+PASSPORT:"1 photo = 6/8/12/16 copies sheet / Remove Background PNG • 1 point / photo",RESIZE:"Photo/Signature size + KB / Remove Background PNG • 1 point / image",
 PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
 PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
 AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",CP_FB:"Image to Print: card photo front+back auto crop, side-by-side print ready • 1 point",CP_SINGLE:"Image to Print: single image A4 full page print • 1 point",CP_FULL:"Image to Print: front+back side-by-side okka A4 page PDF, Portrait default / Landscape option • 1 point",CP_OCR:"Image to Print: photo nundi text, any direction, English + Telugu • 1 point",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
-PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format marchadam JPG/JPEG/PNG/WebP • 1 point / image",
+PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format JPG/JPEG/PNG/WebP / Remove Background PNG • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 MODE_HINTS.PMJAY="PM-JAY / Ayushman Card PDF front/back side-by-side • 1 point / PDF";
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
@@ -31,7 +31,7 @@ const CATEGORIES=[
 {key:"ehs",icon:"🏥",name:"EHS",desc:"EHS / Family Health Card",price:"1 Point",modes:["EHS"]},
 {key:"pmjay",icon:"🏥",name:"PM-JAY",desc:"PM-JAY / Ayushman Card",price:"1 Point",modes:["PMJAY"]},
 {key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
-{key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
+{key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Remove Background / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
 const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",CP_FB:"🖨️",CP_SINGLE:"📄",CP_FULL:"📑",CP_OCR:"🔤",
@@ -347,7 +347,7 @@ function showOutputPreview(blob,name){
     const url=URL.createObjectURL(blob);previewUrls[previewMode]=url;
     box.style.display="block";
     box.innerHTML='<div style="font-weight:bold;margin-bottom:6px">Output Preview</div>'+
-      '<img src="'+url+'" alt="Output preview" style="max-width:100%;max-height:420px;border-radius:10px;background:#fff">'+
+      '<img src="'+url+'" alt="Output preview" style="max-width:100%;max-height:420px;border-radius:10px;background:repeating-conic-gradient(#d9d9d9 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">'+
       (name?'<div class="small">'+esc(name)+'</div>':"");
   }catch(e){/* preview is display-only; never break a conversion */}
 }
@@ -978,14 +978,14 @@ function extraControls(m){
   const num='style="width:70px;padding:8px;margin:3px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
   if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet</option><option value="a4">A4 sheet</option><option value="single">Single passport photo</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Copies</label><select id="opt-passport-copies" ${inp}><option value="6">6 copies</option><option value="8" selected>8 copies</option><option value="12">12 copies</option><option value="16">16 copies</option></select>`+
-    `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option><option value="transparent">Remove background — Transparent PNG (single photo)</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Brightness</label><select id="opt-passport-enhance" ${inp}><option value="original" selected>Original brightness</option><option value="auto">Auto brightness / contrast</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Name + Date Strip</label><select id="opt-passport-strip" ${inp}><option value="no" selected>No strip</option><option value="yes">Name + Date strip add cheyyi</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Cut Border</label><select id="opt-passport-border" ${inp}><option value="yes" selected>Cut border include</option><option value="no">No border</option></select>`+
     `<input id="opt-passport-name" placeholder="Name (strip kosam)" ${inp}><input id="opt-passport-date" type="date" ${inp}>`+
-    `<div style="font-size:12px;margin:2px">AI background change: person ni detect chesi background marchutundi. First time internet kavali.</div>`;
+    `<div style="font-size:12px;margin:2px">AI background change: person ni detect chesi background marchutundi. Remove background select chesthe single photo transparent PNG download avuthundi (sheet/copies/strip apply avvavu). First time internet kavali; internet lekapothe plain background auto remove avuthundi.</div>`;
   if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="ssc_photo">SSC Photo 413x531, 50KB</option><option value="ssc_sign">SSC Signature 472x236, 20KB</option><option value="upsc_photo">UPSC Photo 350x350, 300KB</option><option value="bank_photo">Bank/IBPS Photo 200x230, 50KB</option><option value="bank_sign">Bank/IBPS Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
-    `<label style="font-size:14px;font-weight:bold">Signature Background</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option></select>`+
+    `<label style="font-size:14px;font-weight:bold">Background / Signature</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option><option value="blue">Blue ball-pen sharp thin + Transparent PNG + White (signature)</option><option value="remove_sig">Remove background — Transparent PNG (signature, original colour)</option><option value="remove_photo">Remove background — Transparent PNG (photo / image)</option></select>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
   if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
@@ -1001,7 +1001,8 @@ function extraControls(m){
     `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt')">Download TXT</button>`+
     `<button type="button" class="choose" onclick="downloadOcrEditor('doc')">Download DOC</button>`+
     `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
-  if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option></select>`;
+  if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option><option value="png_remove">Remove Background + PNG (Transparent)</option></select>`+
+    `<div style="font-size:12px;margin:2px">Remove Background: photo/image background teesesi transparent PNG download avuthundi. Person photo ki AI first time internet kavali; plain background internet lekunda kuda remove avuthundi.</div>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
   if(CP_CARDS[m]){
     const kind=CP_CARDS[m].kind;
@@ -1148,13 +1149,47 @@ async function passportReplaceBgAI(canvas,hex){
     return "fallback";
   }
 }
+// Remove background -> transparent PNG. Same AI person mask as passport
+// background change, but alpha = person mask (feathered) instead of a
+// solid colour, so the PNG background is fully transparent.
+function transparentCompositeMask(d,w,h,maskAlpha){
+  for(let s=0;s<w*h;s++){
+    let a=maskAlpha[s]/255;
+    a=Math.min(1,Math.max(0,(a-0.28)/0.44)); // same feather band as colour mode
+    a=a*a*(3-2*a); // smoothstep
+    d[s*4+3]=Math.round(a*255);
+  }
+  return d;
+}
+// Plain-background removal (offline fallback): edge-connected background
+// pixels become fully transparent, person/object pixels stay opaque.
+function removeBackgroundFlood(canvas){
+  const w=canvas.width,h=canvas.height,x=canvas.getContext("2d",{willReadFrequently:true});
+  const img=x.getImageData(0,0,w,h),d=img.data;
+  const mask=passportBgMask(d,w,h);
+  for(let s=0;s<w*h;s++)if(mask[s])d[s*4+3]=0;
+  x.putImageData(img,0,0);return canvas;
+}
+async function removeBackgroundAI(canvas){
+  try{
+    statusEl.textContent="Remove background: AI person detect chestunna... (first time internet kavali)";
+    const alpha=await passportSegmentMask(canvas);
+    const x=canvas.getContext("2d",{willReadFrequently:true});
+    const img=x.getImageData(0,0,canvas.width,canvas.height);
+    transparentCompositeMask(img.data,canvas.width,canvas.height,alpha);
+    x.putImageData(img,0,0);
+    return "ai";
+  }catch(e){
+    // CDN/model unavailable or no person (signature/object/plain photo):
+    // edge flood-fill removal still completes, fully offline.
+    removeBackgroundFlood(canvas);
+    return "fallback";
+  }
+}
 // Passport background replace: flood-fill from image edges (plain backgrounds).
 // Only edge-connected pixels close to the border colour are replaced, so the
 // person in the centre is preserved. Original option never calls this.
-function passportReplaceBg(canvas,hex){
-  const w=canvas.width,h=canvas.height,x=canvas.getContext("2d");
-  const img=x.getImageData(0,0,w,h),d=img.data;
-  const tr=parseInt(hex.slice(1,3),16),tg=parseInt(hex.slice(3,5),16),tb=parseInt(hex.slice(5,7),16);
+function passportBgMask(d,w,h){
   // Reference background colour = MEDIAN of the TOP border strip only.
   // (Averaging all four corners failed on real photos: bottom corners are
   // usually white clothing/shoulders, which washed out a saturated blue
@@ -1187,6 +1222,13 @@ function passportReplaceBg(canvas,hex){
       if(Math.sqrt(dr*dr+dg*dg+db*db)<42&&distBg(qp)<175){mask[q]=1;stack.push(q);}
     }
   }
+  return mask;
+}
+function passportReplaceBg(canvas,hex){
+  const w=canvas.width,h=canvas.height,x=canvas.getContext("2d");
+  const img=x.getImageData(0,0,w,h),d=img.data;
+  const tr=parseInt(hex.slice(1,3),16),tg=parseInt(hex.slice(3,5),16),tb=parseInt(hex.slice(5,7),16);
+  const mask=passportBgMask(d,w,h);
   for(let s=0;s<w*h;s++){
     if(!mask[s])continue;
     const p=s*4,sx=s%w,sy=(s-sx)/w;
@@ -1234,20 +1276,197 @@ function enhancePixels(d){
     d[i+k]=Math.max(0,Math.min(255,Math.round((d[i+k]-128)*contrast+128+bright)));
   return d;
 }
-function whitenPixels(d){
-  for(let i=0;i<d.length;i+=4){
-    const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
-    if(lum>=205){d[i]=d[i+1]=d[i+2]=255;}
-    else if(lum>150){const a=(205-lum)/55; // soft edge, no halo
-      d[i]=Math.round(255*(1-a)+d[i]*a*0.75);d[i+1]=Math.round(255*(1-a)+d[i+1]*a*0.75);d[i+2]=Math.round(255*(1-a)+d[i+2]*a*0.75);}
-    else{d[i]=Math.round(d[i]*0.72);d[i+1]=Math.round(d[i+1]*0.72);d[i+2]=Math.round(d[i+2]*0.72);}
+function signatureAlpha(d,w,h){
+  // Signature white background: estimate the paper brightness locally
+  // (photo shadow/gradient makes one global threshold fail: the dark side
+  // stays grey and ruled lines get darker). Ink is much darker than the
+  // local paper, ruled lines/paper texture are only slightly darker, so
+  // map darkness relative to local paper: near paper = white, ink = kept.
+  if(!w||!h)return new Float32Array(0);
+  const n=w*h,lum=new Float32Array(n);
+  for(let i=0,p=0;i<d.length;i+=4,p++)lum[p]=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+  const block=Math.max(6,Math.min(28,Math.round(Math.min(w,h)/7.5)));
+  const gw=Math.ceil(w/block),gh=Math.ceil(h/block);
+  let grid=new Float32Array(gw*gh);
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    const vals=[];
+    for(let y=gy*block;y<Math.min(h,(gy+1)*block);y++)
+      for(let x=gx*block;x<Math.min(w,(gx+1)*block);x++)vals.push(lum[y*w+x]);
+    vals.sort((a,b)=>a-b);
+    grid[gy*gw+gx]=vals[Math.min(vals.length-1,Math.floor(vals.length*0.95))];
   }
+  const smooth=new Float32Array(gw*gh);
+  for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+    let s=0,c=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const yy=gy+dy,xx=gx+dx;
+      if(yy>=0&&yy<gh&&xx>=0&&xx<gw){s+=grid[yy*gw+xx];c++;}
+    }
+    smooth[gy*gw+gx]=s/c;
+  }
+  grid=smooth;
+  const alpha=new Float32Array(n),WHITE_R=0.85,FULL_R=0.58;
+  const gAt=(xx,yy)=>grid[Math.max(0,Math.min(gh-1,yy))*gw+Math.max(0,Math.min(gw-1,xx))];
+  for(let y=0;y<h;y++){
+    const fy=(y+0.5)/block-0.5,y0=Math.floor(fy),ty=fy-y0;
+    for(let x=0;x<w;x++){
+      const fx=(x+0.5)/block-0.5,x0=Math.floor(fx),tx=fx-x0;
+      const bg=(gAt(x0,y0)*(1-tx)+gAt(x0+1,y0)*tx)*(1-ty)
+              +(gAt(x0,y0+1)*(1-tx)+gAt(x0+1,y0+1)*tx)*ty;
+      const ratio=lum[y*w+x]/Math.max(1,bg);
+      let t=(WHITE_R-ratio)/(WHITE_R-FULL_R);
+      t=t<0?0:t>1?1:t;
+      alpha[y*w+x]=t*t*(3-2*t);
+    }
+  }
+  // Faint ruled-line fragments / paper texture: low alpha with no strong
+  // ink nearby is not part of the signature (ink edges sit next to ink).
+  const rad=block>=18?3:2,integ=new Int32Array((w+1)*(h+1));
+  for(let y=0;y<h;y++){
+    let rowSum=0;
+    for(let x=0;x<w;x++){
+      rowSum+=alpha[y*w+x]>0.7?1:0;
+      integ[(y+1)*(w+1)+x+1]=integ[y*(w+1)+x+1]+rowSum;
+    }
+  }
+  const strongNear=(x,y)=>{
+    const x0=Math.max(0,x-rad),x1=Math.min(w,x+rad+1),y0=Math.max(0,y-rad),y1=Math.min(h,y+rad+1);
+    return integ[y1*(w+1)+x1]-integ[y0*(w+1)+x1]-integ[y1*(w+1)+x0]+integ[y0*(w+1)+x0]>0;
+  };
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const a=alpha[y*w+x];
+    if(a>0&&a<0.38&&!strongNear(x,y))alpha[y*w+x]=0;
+  }
+  // Strong ruled line: a near-continuous run across >=40% of the width in
+  // one row, mostly not solid ink (a signature flourish is solid ink).
+  // Adjacent rows of such a line go too; ink crossing the line is kept.
+  const runs=new Int32Array(h),lineRow=new Uint8Array(h);
+  for(let y=0;y<h;y++){
+    let cur=0,best=0,mask=0,strong=0;
+    for(let x=0;x<w;x++){
+      const a=alpha[y*w+x];
+      if(a>0.04){cur++;mask++;if(a>0.92)strong++;if(cur>best)best=cur;}else cur=0;
+    }
+    runs[y]=best;
+    if(best>=0.40*w&&mask>0&&strong/mask<0.75)lineRow[y]=1;
+  }
+  for(let y=0;y<h;y++)if(lineRow[y])
+    for(const yy of[y-1,y+1])if(yy>=0&&yy<h&&runs[yy]>=0.25*w)lineRow[yy]=2;
+  for(let y=0;y<h;y++){
+    if(!lineRow[y])continue;
+    for(let x=0;x<w;x++){
+      const a=alpha[y*w+x];
+      if(a<=0.04)continue;
+      const inkCross=a>0.92&&((y-3>=0&&alpha[(y-3)*w+x]>0.7)||(y+3<h&&alpha[(y+3)*w+x]>0.7));
+      if(!inkCross)alpha[y*w+x]=0;
+    }
+  }
+  // Component cleanup: a ruled line that survived (wide + thin, or a
+  // vertical margin line) and tiny specks far from the signature go;
+  // the signature's own dot / separate strokes sit inside its bbox.
+  {
+    const seen=new Uint8Array(n),comps=[];
+    for(let s=0;s<n;s++){
+      if(seen[s]||alpha[s]<=0.08)continue;
+      const stack=[s];seen[s]=1;let area=0,sx=0,sy=0;
+      let x0=w,x1=0,y0=h,y1=0;const px=[];
+      while(stack.length){
+        const q=stack.pop(),qx=q%w,qy=(q/w)|0;
+        area++;sx+=qx;sy+=qy;px.push(q);
+        if(qx<x0)x0=qx;if(qx>x1)x1=qx;if(qy<y0)y0=qy;if(qy>y1)y1=qy;
+        if(qx>0&&!seen[q-1]&&alpha[q-1]>0.08){seen[q-1]=1;stack.push(q-1);}
+        if(qx<w-1&&!seen[q+1]&&alpha[q+1]>0.08){seen[q+1]=1;stack.push(q+1);}
+        if(qy>0&&!seen[q-w]&&alpha[q-w]>0.08){seen[q-w]=1;stack.push(q-w);}
+        if(qy<h-1&&!seen[q+w]&&alpha[q+w]>0.08){seen[q+w]=1;stack.push(q+w);}
+      }
+      comps.push({area,cx:sx/area,cy:sy/area,x0,x1,y0,y1,px});
+    }
+    const largeThr=Math.max(40,n*0.0004);
+    const isLine=c=>{const bw=c.x1-c.x0+1,bh=c.y1-c.y0+1;
+      return (bw>0.18*w&&bh<0.035*h&&bw/bh>25)||
+             (bh>0.18*h&&bw<0.035*w&&bh/bw>25);};
+    // A ruled-line fragment far above/below the main signature cluster
+    // (thin, separated by a clear gap) is paper, not a flourish.
+    let main=null;
+    for(const c of comps)if(!main||c.area>main.area)main=c;
+    const isFarLine=c=>main&&c!==main&&(c.y1-c.y0+1)<0.08*h&&
+      (c.y0>main.y1+0.09*h||c.y1<main.y0-0.09*h);
+    let bx0=w,bx1=0,by0=h,by1=0,hasLarge=false;
+    for(const c of comps)if(c.area>=largeThr&&!isLine(c)&&!isFarLine(c)){
+      hasLarge=true;
+      if(c.x0<bx0)bx0=c.x0;if(c.x1>bx1)bx1=c.x1;
+      if(c.y0<by0)by0=c.y0;if(c.y1>by1)by1=c.y1;
+    }
+    for(const c of comps){
+      const farSpeck=hasLarge&&c.area<largeThr&&
+        (c.cx<bx0-0.015*w||c.cx>bx1+0.015*w||c.cy<by0-0.05*h||c.cy>by1+0.05*h);
+      if(isLine(c)||isFarLine(c)||farSpeck)for(const q of c.px)alpha[q]=0;
+    }
+  }
+  return alpha;
+}
+function whitenPixels(d,w,h){
+  const alpha=signatureAlpha(d,w,h);
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    const a=alpha[p]||0;
+    if(a<=0){d[i]=d[i+1]=d[i+2]=255;}
+    else for(let k=0;k<3;k++)
+      d[i+k]=Math.round(255*(1-a)+Math.min(255,d[i+k]*0.82)*a);
+    d[i+3]=255;
+  }
+  return d;
+}
+function blueSignaturePixels(d,w,h,transparent){
+  // Ball-pen blue signature: same ink mask as the white-background mode
+  // (ruled lines / paper removed, shape preserved, no redraw), but
+  // strokes are THINNED, not bolded. A local-minimum (erosion-lite)
+  // blend shaves the soft enlarged edge so strokes come out thinner
+  // and natural like a ball pen, a steep smoothstep keeps the edge
+  // sharp, and a 0.62*a*a floor stops genuinely thin solid strokes
+  // (dot, fine joins) from fading away. Dark ball-pen blue.
+  const alpha=signatureAlpha(d,w,h);
+  const R=Math.max(1,Math.min(3,Math.round(Math.min(w,h)/240)));
+  const mn=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    let m=1;
+    for(let dy=-R;dy<=R;dy++){
+      const yy=y+dy;if(yy<0||yy>=h)continue;
+      const dxm=Math.floor(Math.sqrt(R*R-dy*dy));
+      for(let dx=-dxm;dx<=dxm;dx++){
+        const xx=x+dx;if(xx<0||xx>=w)continue;
+        const v=alpha[yy*w+xx];if(v<m)m=v;
+      }
+    }
+    mn[y*w+x]=m;
+  }
+  for(let i=0,p=0;i<d.length;i+=4,p++){
+    const a0=alpha[p]||0;
+    const e=Math.max(0.35*a0+0.65*mn[p],0.62*a0*a0);
+    let t=(e-0.12)/0.7;t=t<0?0:t>1?1:t;
+    const a=t*t*(3-2*t);
+    if(transparent){
+      d[i]=0;d[i+1]=10;d[i+2]=175;d[i+3]=Math.round(a*255);
+    }else{
+      d[i]=Math.round(255*(1-a));
+      d[i+1]=Math.round(255*(1-a)+10*a);
+      d[i+2]=Math.round(255*(1-a)+175*a);
+      d[i+3]=255;
+    }
+  }
+  return d;
+}
+function signatureTransparentPixels(d,w,h){
+  // Remove background (signature, original colour): same ink mask as
+  // white/blue modes (paper + ruled lines removed, shape preserved),
+  // ink colour alage untundi, background matram transparent avuthundi.
+  const alpha=signatureAlpha(d,w,h);
+  for(let i=0,p=0;i<d.length;i+=4,p++)d[i+3]=Math.round((alpha[p]||0)*255);
   return d;
 }
 // __IMPROVEMENT_HELPERS_END__
 function applyPixelFn(canvas,fn){
   const x=canvas.getContext("2d"),img=x.getImageData(0,0,canvas.width,canvas.height);
-  fn(img.data);x.putImageData(img,0,0);return canvas;
+  fn(img.data,canvas.width,canvas.height);x.putImageData(img,0,0);return canvas;
 }
 function passportNameDateStrip(canvas,name,dateText){
   if(!name&&!dateText)return canvas;
@@ -1287,12 +1506,26 @@ async function convertPassport(){
       const one=document.createElement("canvas");one.width=413;one.height=531;
       const ox=one.getContext("2d");ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
       ox.drawImage(crop,0,0,413,531);
-      if(passportBg&&passportBg!=="original")await passportReplaceBgAI(one,passportBg);
-      if(autoEnhance)applyPixelFn(one,enhancePixels);
-      if(wantStrip)passportNameDateStrip(one,stripName,stripDate);
+      let transBlob=null;
+      if(passportBg==="transparent"){
+        // Remove background: single 413x531 transparent PNG matrame;
+        // sheet/copies/strip/border ee mode ki apply avvavu.
+        if(autoEnhance)applyPixelFn(one,enhancePixels);
+        await removeBackgroundAI(one);
+        transBlob=await new Promise(r=>one.toBlob(r,"image/png"));
+        if(!transBlob)throw new Error("Remove background avvaledu buddie."+NO_CHARGE_MSG);
+      }else{
+        if(passportBg&&passportBg!=="original")await passportReplaceBgAI(one,passportBg);
+        if(autoEnhance)applyPixelFn(one,enhancePixels);
+        if(wantStrip)passportNameDateStrip(one,stripName,stripDate);
+      }
       await chargeOne("PASSPORT");
       const base=baseName(file.name);
-      if(sheet==="single"){if(wantBorder)passportCutBorder(ox,0,0,413,531);await downloadCanvas(one,base+"_passport.jpg");}
+      if(transBlob){
+        await downloadBlob(transBlob,base+"_passport_transparent.png");
+        statusEl.textContent=file.name+": Remove background done, transparent PNG ready";
+      }
+      else if(sheet==="single"){if(wantBorder)passportCutBorder(ox,0,0,413,531);await downloadCanvas(one,base+"_passport.jpg");}
       else{
         const sh=document.createElement("canvas");
         if(sheet==="a4"){sh.width=2480;sh.height=3508;}else{sh.width=1800;sh.height=1200;}
@@ -1339,16 +1572,71 @@ async function convertResize(){
     statusEl.textContent="Resizing: "+file.name+" ...";
     const loaded=await loadImageFile(file);
     try{
+      const whitenEl=$("opt-resize-whiten");
+      if(whitenEl&&whitenEl.value==="blue"){
+        // Blue enhance: full signature fit (no centre crop, strokes cut
+        // avvavu), enlarged output, transparent PNG + white JPG rendu.
+        const OW=Math.min(1600,Math.max(W*4,1120)),OH=Math.round(OW*H/W);
+        const makeBlue=transparent=>{
+          const c=document.createElement("canvas");c.width=OW;c.height=OH;
+          const x=c.getContext("2d");
+          x.fillStyle="white";x.fillRect(0,0,OW,OH);
+          x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+          const sc=Math.min(OW/loaded.width,OH/loaded.height);
+          const dw=Math.round(loaded.width*sc),dh=Math.round(loaded.height*sc);
+          x.drawImage(loaded.img,(OW-dw)/2,(OH-dh)/2,dw,dh);
+          applyPixelFn(c,(d,w,h)=>blueSignaturePixels(d,w,h,transparent));
+          return c;
+        };
+        const whiteBlob=await canvasJpegBlob(makeBlue(false),0.96);
+        const transBlob=await new Promise(r=>makeBlue(true).toBlob(r,"image/png"));
+        if(!whiteBlob||!transBlob)throw new Error("Signature blue enhance avvaledu buddie. Points deduct avvaledu.");
+        await chargeOne("RESIZE");
+        await downloadBlob(whiteBlob,baseName(file.name)+"_signature_blue_white.jpg");
+        await downloadBlob(transBlob,baseName(file.name)+"_signature_blue_transparent.png");
+        statusEl.textContent=file.name+": Blue signature "+OW+"x"+OH+" transparent PNG + white JPG ready";
+      }else if(whitenEl&&whitenEl.value==="remove_sig"){
+        // Remove background (signature original colour): full signature
+        // fit, enlarged like blue mode, transparent PNG matrame.
+        const OW=Math.min(1600,Math.max(W*4,1120)),OH=Math.round(OW*H/W);
+        const c=document.createElement("canvas");c.width=OW;c.height=OH;
+        const x=c.getContext("2d");
+        x.fillStyle="white";x.fillRect(0,0,OW,OH);
+        x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+        const sc=Math.min(OW/loaded.width,OH/loaded.height);
+        const dw=Math.round(loaded.width*sc),dh=Math.round(loaded.height*sc);
+        x.drawImage(loaded.img,(OW-dw)/2,(OH-dh)/2,dw,dh);
+        applyPixelFn(c,signatureTransparentPixels);
+        const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+        if(!blob)throw new Error("Remove background avvaledu buddie. Points deduct avvaledu.");
+        await chargeOne("RESIZE");
+        await downloadBlob(blob,baseName(file.name)+"_signature_transparent.png");
+        statusEl.textContent=file.name+": Signature remove background "+OW+"x"+OH+" transparent PNG ready";
+      }else if(whitenEl&&whitenEl.value==="remove_photo"){
+        // Remove background (photo/image): preset size ki crop, AI person
+        // mask (plain background ayithe offline flood), transparent PNG.
+        const crop=centerCropRatio(loaded,W/H);
+        const c=document.createElement("canvas");c.width=W;c.height=H;
+        const x=c.getContext("2d");
+        x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+        x.drawImage(crop,0,0,W,H);
+        await removeBackgroundAI(c);
+        const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+        if(!blob)throw new Error("Remove background avvaledu buddie. Points deduct avvaledu.");
+        await chargeOne("RESIZE");
+        await downloadBlob(blob,baseName(file.name)+"_remove_bg_"+W+"x"+H+".png");
+        statusEl.textContent=file.name+": Remove background "+W+"x"+H+" transparent PNG ready";
+      }else{
       const crop=centerCropRatio(loaded,W/H);
       const c=document.createElement("canvas");c.width=W;c.height=H;
       const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
       x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(crop,0,0,W,H);
-      const whitenEl=$("opt-resize-whiten");
       if(whitenEl&&whitenEl.value==="yes")applyPixelFn(c,whitenPixels);
       const{blob}=await jpegUnderKB(c,KB);
       await chargeOne("RESIZE");
       await downloadBlob(blob,baseName(file.name)+"_"+W+"x"+H+".jpg");
       statusEl.textContent=file.name+": "+W+"x"+H+", "+fmtKB(blob.size)+" ready";
+      }
     }finally{URL.revokeObjectURL(loaded.url);}
     queues.RESIZE=queues.RESIZE.filter(x=>x!==file);renderLists();
   }
@@ -1493,7 +1781,8 @@ async function convertImgFormat(){
   const files=[...queues.IMG_FORMAT];
   if(!files.length){statusEl.textContent="Choose File first for JPG / JPEG / PNG / WebP Converter";return false;}
   const type=$("opt-imgformat-type").value;
-  const mime=type==="png"?"image/png":type==="webp"?"image/webp":"image/jpeg";
+  const removeBg=type==="png_remove";
+  const mime=(type==="png"||removeBg)?"image/png":type==="webp"?"image/webp":"image/jpeg";
   for(const file of files){
     statusEl.textContent="Format marchutunna: "+file.name+" ...";
     const loaded=await loadImageFile(file); // validate before charging
@@ -1505,12 +1794,13 @@ async function convertImgFormat(){
       if(type==="jpg"||type==="jpeg"){x.fillStyle="white";x.fillRect(0,0,c.width,c.height);}
       x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
       x.drawImage(loaded.img,0,0,c.width,c.height);
+      if(removeBg)await removeBackgroundAI(c);
       const blob=await new Promise(r=>c.toBlob(r,mime,0.95));
       if(!blob||blob.type!==mime)
-        throw new Error(file.name+": ee browser lo "+type.toUpperCase()+" support ledu buddie. JPG/JPEG/PNG try cheyyi."+NO_CHARGE_MSG);
+        throw new Error(file.name+": ee browser lo PNG support ledu buddie. JPG/JPEG try cheyyi."+NO_CHARGE_MSG);
       await chargeOne("IMG_FORMAT"); // 1 point / image, after output ready
-      await downloadBlob(blob,baseName(file.name)+"."+type);
-      statusEl.textContent=file.name+": "+type.toUpperCase()+" ready, "+fmtKB(blob.size);
+      await downloadBlob(blob,baseName(file.name)+(removeBg?"_transparent.png":"."+type));
+      statusEl.textContent=file.name+": "+(removeBg?"Remove background transparent PNG":type.toUpperCase())+" ready, "+fmtKB(blob.size);
     }finally{URL.revokeObjectURL(loaded.url);}
     queues.IMG_FORMAT=queues.IMG_FORMAT.filter(x=>x!==file);renderLists();
   }
