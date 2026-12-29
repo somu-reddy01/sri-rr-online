@@ -8,6 +8,14 @@
 :root{--navy:#0b2a5b;--navy2:#123a7a;--blue:#1677ff;--green:#00a651;--saffron:#ff8a00;--bg:#f2f5fa;--card:#fff;--text:#1c2733;--muted:#68778a;--border:#e2e8f2}
 body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text);margin:0;min-height:100vh}
 button{font-family:inherit;cursor:pointer}
+/* Yellow/gold drag dots: hover = pointer select, drag = grabbing */
+[data-corner],[data-edge],[data-a4corner],[data-a4side],#pdfcrop-handle{cursor:pointer!important;transition:transform .12s ease,box-shadow .12s ease}
+[data-corner]:hover,[data-edge]:hover,[data-a4corner]:hover,[data-a4side]:hover,#pdfcrop-handle:hover{cursor:pointer!important;transform:scale(1.16);box-shadow:0 0 0 4px rgba(255,193,7,.45),0 3px 10px rgba(0,0,0,.45)}
+[data-corner]:active,[data-edge]:active,[data-a4corner]:active,[data-a4side]:active,#pdfcrop-handle:active,.dragging-handle{cursor:grabbing!important;transform:scale(1.1);box-shadow:0 0 0 5px rgba(255,193,7,.55),0 3px 12px rgba(0,0,0,.5)}
+.cp-wrap{cursor:pointer}
+[id^="cp-a4-sheet-"]{cursor:move}
+#pdfcrop-box{cursor:move}
+#passport-crop-stage{cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:16px;padding:11px 12px;border:1px solid #c6d0de;border-radius:10px;background:#fff;color:var(--text)}
 .btn{border:none;padding:12px 20px;border-radius:10px;font-size:16px;font-weight:700;color:#fff;background:var(--blue)}
 .btn:active{transform:scale(.98)}
@@ -439,5 +447,5 @@ document.addEventListener('DOMContentLoaded',function(){sxApplyTheme(document.do
 </div>
 <script src="/static/pdf.min.js?v=2"></script>
 <script src="/static/pdf-worker-setup.js?v=2"></script>
-<script src="/static/app.js?v=20261229removebg"></script>
+<script src="/static/app.js?v=20261229yellowdotcursor"></script>
 <footer class="brand-footer"><div class="title" style="font-size:24px">SMART <span class="gold">XEROX</span></div><div class="product-line">A Product of <b>SRI RR ONLINE SERVICES, CHITTOOR</b></div><div class="contact-line">Contact: R SOMASEKHAR REDDY</div><div class="brand-caption">Scan • Convert • Print — <span class="gold">PVC Ready in Minutes!</span></div></footer></body></html>

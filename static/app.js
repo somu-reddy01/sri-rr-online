@@ -2,18 +2,19 @@ const MODES=[["CP_FB","Front + Back"],["CP_SINGLE","Single Image (A4 Full Page)"
 ["IMG_TEXT","Image to Text"],["IMG_PDF","Image to PDF"],["PDF_DOC","PDF to Document"],
 ["PASSPORT","Passport Photo"],["RESIZE","Photo / Signature Resize"],["PDF_COMPRESS","PDF Compress"],
 ["PDF_MERGE","PDF Merge"],["PDF_SPLIT","PDF Split"],["PAN","Convert PAN"],["AADHAAR","Aadhaar PVC"],
-["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
-const MODE_HINTS={DL:"DL PDF front/back JPG + side-by-side A4 PDF • 1 point / PDF",RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • English + Telugu OCR • 1 point / image",
+["IMG_COMPRESS","Image Compress"],["PDF_PAGES","PDF Rotate / Delete Pages"],["PDF_CROP","PDF Crop"],["OCR_EDITOR","PDF OCR Editor"],["IMG_FORMAT","JPG / JPEG / PNG / WebP Converter"],["QR","Generate QR Code"],["AGE","Age Calculator (Free)"]];
+const MODE_HINTS={DL:"DL PDF front/back JPG + side-by-side A4 PDF • 1 point / PDF",RCAUTO:"Any RC PDF upload cheyyi, type auto detect • 1 point / PDF",IMG_TEXT:"JPG/PNG image • Any language OCR • 1 point / image",
 IMG_PDF:"Many images = 1 PDF • 1 point / image",PDF_DOC:"PDF → Word .doc + .txt • 1 point / PDF",
-PASSPORT:"1 photo = 6/8/12/16 copies sheet / Remove Background PNG • 1 point / photo",RESIZE:"Photo/Signature size + KB / Remove Background PNG • 1 point / image",
-PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF • 1 point / merge",
-PDF_SPLIT:"Pages separate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
+PASSPORT:"Full photo crop area drag + 6/8/12/16 copies sheet image / Remove Background PNG • PDF ledu • 1 point / photo",RESIZE:"Photo/Signature size + KB / Remove Background PNG • 1 point / image",
+PDF_COMPRESS:"PDF size tagginchadam • 1 point / PDF",PDF_MERGE:"Many PDFs = 1 PDF, preview lo pages select/order/rotate • 1 point / merge",
+PDF_SPLIT:"Pages separate, preview lo pages select/order/rotate • 1 point / PDF",PAN:"e-PAN PDF card image • 1 point / PDF",
 AADHAAR:"e-Aadhaar PDF PVC front/back • 1 point / PDF",SENIOR:"Senior Citizen Card PDF front/back side-by-side • 1 point / PDF",CGHS:"CGHS Card PDF front/back side-by-side • 1 point / PDF",EHS:"EHS / Family Health Card PDF front/back side-by-side • 1 point / PDF",CP_FB:"Image to Print: card photo front+back auto crop, side-by-side print ready • 1 point",CP_SINGLE:"Image to Print: single image A4 full page print • 1 point",CP_FULL:"Image to Print: front+back side-by-side okka A4 page PDF, Portrait default / Landscape option • 1 point",CP_OCR:"Image to Print: photo nundi text, any direction, English + Telugu • 1 point",IMG_COMPRESS:"Image KB tagginchadam • 1 point / image",
-PDF_PAGES:"PDF pages rotate / delete • 1 point / PDF",OCR_EDITOR:"PDF/Image OCR text edit cheyyi • 1 point / file",IMG_FORMAT:"Image format JPG/JPEG/PNG/WebP / Remove Background PNG • 1 point / image",
+PDF_PAGES:"PDF pages rotate / delete, preview lo select/order/rotate • 1 point / PDF",PDF_CROP:"PDF crop area preview lo drag chesi select • 1 point / PDF",OCR_EDITOR:"PDF original text click chesi ade font/style tho edit, PDF/JPEG/Word download • 1 point / file",IMG_FORMAT:"Image format JPG/JPEG/PNG/WebP / Remove Background PNG • 1 point / image",
 QR:"Text / UPI QR PNG • 1 point",AGE:"DOB nundi age • FREE, points levu"};
 MODE_HINTS.PMJAY="PM-JAY / Ayushman Card PDF front/back side-by-side • 1 point / PDF";
 const IMAGE_MODES=new Set(["IMG_TEXT","IMG_PDF","PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]);
 const queues={};MODES.forEach(([m])=>queues[m]=[]);
+let passportCropFile=null,passportCropUrl="",passportCropToken=0;const passportCropPos=new Map();
 let me=null,pendingMode="DL",pendingReplace=true,busy=false;
 const $=id=>document.getElementById(id);
 const fileInput=$("f"),statusEl=$("s");
@@ -30,13 +31,13 @@ const CATEGORIES=[
 {key:"cghs",icon:"🩺",name:"CGHS",desc:"CGHS Card",price:"1 Point",modes:["CGHS"]},
 {key:"ehs",icon:"🏥",name:"EHS",desc:"EHS / Family Health Card",price:"1 Point",modes:["EHS"]},
 {key:"pmjay",icon:"🏥",name:"PM-JAY",desc:"PM-JAY / Ayushman Card",price:"1 Point",modes:["PMJAY"]},
-{key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","OCR_EDITOR"]},
+{key:"pdf",icon:"📄",name:"PDF Tools",desc:"Text / Compress / Merge / Split / Rotate / Crop",price:"1 Point",modes:["IMG_TEXT","IMG_PDF","PDF_DOC","PDF_COMPRESS","PDF_MERGE","PDF_SPLIT","PDF_PAGES","PDF_CROP","OCR_EDITOR"]},
 {key:"photo",icon:"📸",name:"Photo Tools",desc:"Passport / Resize / Remove Background / Compress / Format",price:"1 Point",modes:["PASSPORT","RESIZE","IMG_COMPRESS","IMG_FORMAT"]},
 {key:"qr",icon:"🔳",name:"QR Generator",desc:"Text / UPI QR Code",price:"1 Point",modes:["QR"]},
 {key:"age",icon:"🎂",name:"Age Calculator",desc:"DOB nundi age",price:"FREE",modes:["AGE"]}];
 const MODE_ICONS={DL:"🪪",RCAUTO:"🔍",RC:"🚗",RC2:"🚗",RC3:"🚙",RC4:"🚗",ABHA:"🏥",VOTER:"🗳️",PAN:"💳",AADHAAR:"🆔",SENIOR:"👴",CGHS:"🩺",EHS:"🏥",CP_FB:"🖨️",CP_SINGLE:"📄",CP_FULL:"📑",CP_OCR:"🔤",
 IMG_TEXT:"🔤",IMG_PDF:"🖼️",PDF_DOC:"📝",PDF_COMPRESS:"🗜️",PDF_MERGE:"📚",PDF_SPLIT:"✂️",
-PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
+PASSPORT:"📸",RESIZE:"📐",IMG_COMPRESS:"🖼️",PDF_PAGES:"🔄",PDF_CROP:"✂️",OCR_EDITOR:"✏️",IMG_FORMAT:"🔁",QR:"🔳",AGE:"🎂"};
 const MODE_LABELS=Object.fromEntries(MODES);
 // Image to Print separate cards (29 Dec 2026): prathi option ki own card,
 // own upload / preview / convert / clear / top file list. Points matram
@@ -52,6 +53,26 @@ function cpSlotLabel(slot){const m=cpModeForSlot(slot);
   const f=m?CP_CARDS[m].slots.find(([x])=>x===slot):null;return f?f[1]:"Photo";}
 MODE_ICONS.PMJAY="🏥";
 function convertLabel(m){const l=MODE_LABELS[m];return l.startsWith("Convert ")?l:"Convert "+l.replace(/^Generate /,"");}
+const OCR_LANG_OPTIONS=[
+ ["eng+tel","English + Telugu (Default)"],
+ ["hin+eng","Hindi / Marathi + English"],
+ ["kan+eng","Kannada + English"],["tam+eng","Tamil + English"],
+ ["mal+eng","Malayalam + English"],["ben+eng","Bengali + English"],
+ ["pan+eng","Punjabi + English"],["guj+eng","Gujarati + English"],
+ ["ori+eng","Odia + English"],["urd+eng","Urdu + English"],
+ ["asm+eng","Assamese + English"],["nep+eng","Nepali + English"],
+ ["sin+eng","Sinhala + English"],
+ ["eng+tel+hin+kan+tam+mal+ben+pan+guj+ori+urd","All India Languages + English (slow first time)"],
+ ["ara+eng","Arabic + English"],["rus+eng","Russian + English"],
+ ["chi_sim+eng","Chinese (Simplified) + English"],["chi_tra+eng","Chinese (Traditional) + English"],
+ ["jpn+eng","Japanese + English"],["kor+eng","Korean + English"],
+ ["tha+eng","Thai + English"],
+ ["eng+spa+fra+deu+por+ita","European (Spanish/French/German/Portuguese/Italian) + English"]];
+function ocrLangSelect(id,inp){
+  return `<label style="font-size:14px;font-weight:bold">OCR Language</label><select id="${id}" ${inp}>`+
+   OCR_LANG_OPTIONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")+`</select>`+
+   `<div style="font-size:12px;margin:2px">Document language select cheyyi buddie — Hindi, Kannada, Tamil, Urdu, Arabic, Chinese, any language. First time aa language download avuthundi (internet kavali), tarvata cache nunchi vastundi.</div>`;
+}
 function svcCard(m){
  return `<div class="svc"><div class="icon">${MODE_ICONS[m]||"🛠️"}</div><h3>${MODE_LABELS[m]}</h3>`+
  `<div class="file-list" id="list-${m}"></div>`+
@@ -257,6 +278,7 @@ fileInput.addEventListener("change",()=>{
   const isImg=x=>x.type.startsWith("image/")||/\.(jpe?g|png|webp|bmp|gif)$/i.test(x.name);
   const isPdf=x=>/\.pdf$/i.test(x.name)||x.type==="application/pdf";
   const files=[...fileInput.files].filter(x=>pendingMode==="OCR_EDITOR"?(isImg(x)||isPdf(x)):wantImage?isImg(x):isPdf(x));
+  if(pendingReplace&&pendingMode==="PASSPORT")passportCropPos.clear();
   if(pendingReplace)queues[pendingMode]=files;else queues[pendingMode].push(...files);
   if(pendingMode==="AADHAAR"&&files.length){ // auto password = file name first 8 letters, still editable
     aadhaarPwAuto=aadhaarPwFromName(files[0].name);
@@ -284,11 +306,15 @@ function renderLists(){
       box.innerHTML=queues[m].map((x,i)=>fileChip("",x.name,`removeFile('${m}',${i})`)).join("");
     }
   }
+  try{syncPassportCropPreview();}catch(e){}
+  try{syncPdfPreviews();}catch(e){}
+  try{syncOcrEditPreview();}catch(e){}
 }
 function removeFile(mode,index){
   if(busy){statusEl.textContent="Conversion jarugutundi buddie, ayyaka remove cheyyi.";return;}
   if(!queues[mode]||index<0||index>=queues[mode].length)return;
   const removed=queues[mode].splice(index,1)[0];
+  if(mode==="PASSPORT")passportCropPos.delete(removed);
   if(mode==="AADHAAR"){
     const pwEl=$("opt-aadhaar-pw");
     if(pwEl&&pwEl.value===aadhaarPwAuto){
@@ -314,8 +340,10 @@ function clearConverter(mode){
   if(box){box.innerHTML="";box.style.display="none";}
   try{if(previewUrls[mode]){URL.revokeObjectURL(previewUrls[mode]);delete previewUrls[mode];}}catch(e){}
   if(mode==="IMG_TEXT"){const t=$("ocrText");if(t)t.value="";}
-  if(mode==="OCR_EDITOR"){const t=$("opt-ocreditor-text");if(t)t.value="";}
+  if(mode==="OCR_EDITOR"){const t=$("opt-ocreditor-text");if(t)t.value="";ocrEdit.token++;ocrEdit.sig="";ocrEdit.file=null;ocrEdit.pages=[];ocrEdit.idx=0;ocrEdit.sel=-1;ocrEdit.selLine=-1;ocrEdit.ocrDone=false;const w=$("ocredit-wrap");if(w)w.innerHTML="";}
   if(mode==="AADHAAR"){aadhaarPwAuto="";const pwEl=$("opt-aadhaar-pw");if(pwEl)pwEl.value="";}
+  if(mode==="PASSPORT")passportCropPos.clear();
+  if(PDF_PREV_MODES.includes(mode)){const st=pdfPrevState(mode);st.sig="";st.items=[];st.crop={x:0.08,y:0.08,w:0.84,h:0.84};st.cropIdx=0;const w=$("pdfprev-"+mode);if(w)w.innerHTML="";}
   if(mode==="QR"){
     for(const id of ["opt-qr-text","opt-qr-name","opt-qr-amount"]){const el=$(id);if(el)el.value="";}
     const r=$("qrResult");if(r)r.innerHTML="";
@@ -527,7 +555,7 @@ function ocrPreprocessCanvas(srcIn,sharpen,maxLong,colorMode){
   return c;
 }
 function ocrCleanResult(data,strict){
-  const alnumCount=t=>(t.match(/[A-Za-z0-9\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/g)||[]).length;
+  const alnumCount=t=>(t.match(/[\p{L}\p{N}\p{M}]/gu)||[]).length; // any language/script letters
   let score=0,kept=0,garbage=0,confSum=0;
   const minWord=strict?45:35,minLine=strict?55:45;
   const keepWord=wd=>{
@@ -563,18 +591,23 @@ function ocrCleanResult(data,strict){
   const lower=text.toLowerCase(),kwHits=kw.filter(k=>lower.includes(k)).length;
   return {text,score:score-garbage*15+kwHits*250,meanConf:kept?confSum/kept:0,kept,garbage,kwHits};
 }
-let ocrWorkerPromise=null,ocrProgressLabel="";
-function getOcrWorker(Tesseract){
+// Any-language OCR: user language select chestadu, aa language pack
+// first time download ayyi cache avuthundi. Anni languages okkasari load
+// chesthe chala slow / accuracy tagguthundi, anduke group select.
+function ocrSelectedLangs(id){const s=$(id);return (s&&s.value)||"eng+tel";}
+const ocrWorkerPromises={};let ocrProgressLabel="";
+function getOcrWorker(Tesseract,langs){
   if(!Tesseract.createWorker)return Promise.resolve(null);
-  if(!ocrWorkerPromise)ocrWorkerPromise=Tesseract.createWorker("eng+tel",1,{
+  langs=langs||"eng+tel";
+  if(!ocrWorkerPromises[langs])ocrWorkerPromises[langs]=Tesseract.createWorker(langs,1,{
     logger:m=>{if(m.status==="recognizing text"&&ocrProgressLabel)
       statusEl.textContent="OCR reading: "+ocrProgressLabel+" "+Math.round((m.progress||0)*100)+"%";}
-  }).catch(e=>{ocrWorkerPromise=null;throw e;});
-  return ocrWorkerPromise;
+  }).catch(e=>{delete ocrWorkerPromises[langs];throw e;});
+  return ocrWorkerPromises[langs];
 }
-async function ocrRecognizePsm4(Tesseract,canvas,label,psm){
+async function ocrRecognizePsm4(Tesseract,canvas,label,psm,langs){
   ocrProgressLabel=label;
-  const worker=await getOcrWorker(Tesseract);
+  const worker=await getOcrWorker(Tesseract,langs);
   const image=canvas.toDataURL?canvas.toDataURL("image/jpeg",0.92):canvas;
   const strict=String(psm||"4")==="11";
   if(worker){
@@ -582,7 +615,7 @@ async function ocrRecognizePsm4(Tesseract,canvas,label,psm){
     const result=await worker.recognize(image);
     return ocrCleanResult(result.data||{},strict);
   }
-  const result=await Tesseract.recognize(image,"eng+tel",{
+  const result=await Tesseract.recognize(image,langs||"eng+tel",{
     tessedit_pageseg_mode:String(psm||"4"),preserve_interword_spaces:"1",user_defined_dpi:"300",
     logger:m=>{if(m.status==="recognizing text")
       statusEl.textContent="OCR reading: "+label+" "+Math.round((m.progress||0)*100)+"%";}
@@ -599,7 +632,7 @@ function ocrRotateCanvas(src,deg){
   ctx.drawImage(src,-src.width/2,-src.height/2);
   return c;
 }
-async function ocrBestText(Tesseract,canvas,label){
+async function ocrBestText(Tesseract,canvas,label,langs){
   // 1) Any-direction: quick PSM 11 pass per rotation (document-cropped, 1500px).
   //    Sideways photos score far higher at the correct rotation, so compare all
   //    unless upright is already unmistakably good.
@@ -607,7 +640,7 @@ async function ocrBestText(Tesseract,canvas,label){
   const quick=async deg=>{
     const r=await ocrRecognizePsm4(Tesseract,
       ocrPreprocessCanvas(ocrRotateCanvas(canvas,deg),true,1500),
-      label+(deg?" (rotate "+deg+")":""),"11");
+      label+(deg?" (rotate "+deg+")":""),"11",langs);
     if(!best||r.score>best.score){best=r;bestDeg=deg;}
     return r;
   };
@@ -619,12 +652,12 @@ async function ocrBestText(Tesseract,canvas,label){
   // 2) Full-quality passes at the winning rotation; keep the cleanest result.
   const oriented=ocrRotateCanvas(canvas,bestDeg);
   const passes=[
-    ()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"4")
+    ()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"4",langs)
   ];
   if(!best||best.meanConf<85||best.kept<15)
-    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,false,3200,true),label+" (colour)","4"));
+    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,false,3200,true),label+" (colour)","4",langs));
   if(!best||best.kept<12)
-    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"11"));
+    passes.push(()=>ocrRecognizePsm4(Tesseract,ocrPreprocessCanvas(oriented,true,3200),label,"11",langs));
   for(const fn of passes){
     try{
       const alt=await fn();
@@ -643,7 +676,7 @@ async function convertImageToText(){
     const loaded=await loadImageFile(file); // validate image before charging
     let text="";
     try{
-      text=await ocrBestText(Tesseract,imageToCanvas(loaded,3500),file.name);
+      text=await ocrBestText(Tesseract,imageToCanvas(loaded,3500),file.name,ocrSelectedLangs("opt-imgtext-lang"));
     }finally{URL.revokeObjectURL(loaded.url);}
     if(!text)throw new Error(file.name+": text kanipinchaledu. Clear, straight photo try cheyyi. Points deduct avvaledu.");
     await chargeOne("IMG_TEXT"); // charge only after OCR succeeded, before delivering text
@@ -754,7 +787,7 @@ async function convertPdfToDocument(){
     const txt=pageTexts.map((t,i)=>"--- Page "+(i+1)+" ---\n"+t).join("\n\n")+"\n";
     const docHtml="<html xmlns:o='urn:schemas-microsoft-com:office:office' "+
       "xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'>"+
-      "<title>"+esc(base)+"</title><style>body{font-family:Calibri,Arial;font-size:12pt;line-height:1.5}"+
+      "<title>"+esc(base)+"</title><style>body{font-family:Calibri,Arial,'Nirmala UI','Gautami','Tunga','Latha','Kartika','Segoe UI','Microsoft YaHei','Yu Gothic','Malgun Gothic','Noto Sans';font-size:12pt;line-height:1.5}"+
       ".pagebreak{page-break-before:always}</style></head><body>"+
       pageTexts.map((t,i)=>(i?'<div class="pagebreak"></div>':"")+
         "<p>"+esc(t).replace(/\n/g,"<br>")+"</p>").join("")+"</body></html>";
@@ -794,6 +827,7 @@ async function convertMode(mode){
   if(mode==="PDF_MERGE")return convertPdfMerge();
   if(mode==="PDF_SPLIT")return convertPdfSplit();
   if(mode==="PDF_PAGES")return convertPdfPages();
+  if(mode==="PDF_CROP")return convertPdfCrop();
   if(mode==="IMG_FORMAT")return convertImgFormat();
   if(mode==="OCR_EDITOR")return convertOcrEditor();
   if(mode==="PAN")return convertPan();
@@ -976,31 +1010,36 @@ async function convertAll(){
 function extraControls(m){
   const inp='style="width:90%;padding:9px;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
   const num='style="width:70px;padding:8px;margin:3px;font-size:15px;border-radius:10px;border:1px solid #aaa"';
-  if(m==="PASSPORT")return `<select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet</option><option value="a4">A4 sheet</option><option value="single">Single passport photo</option></select>`+
+  if(m==="PASSPORT")return `<div id="passport-crop-wrap"></div><select id="opt-passport-sheet" ${inp}><option value="4x6">4x6 sheet</option><option value="a4">A4 sheet</option><option value="single">Single passport photo</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Copies</label><select id="opt-passport-copies" ${inp}><option value="6">6 copies</option><option value="8" selected>8 copies</option><option value="12">12 copies</option><option value="16">16 copies</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Background</label><select id="opt-passport-bg" ${inp}><option value="original" selected>Original background</option><option value="#ffffff">White background</option><option value="#1e6fd9">Blue background</option><option value="#c8102e">Red background</option><option value="#d9d9d9">Light grey background</option><option value="transparent">Remove background — Transparent PNG (single photo)</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Brightness</label><select id="opt-passport-enhance" ${inp}><option value="original" selected>Original brightness</option><option value="auto">Auto brightness / contrast</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Name + Date Strip</label><select id="opt-passport-strip" ${inp}><option value="no" selected>No strip</option><option value="yes">Name + Date strip add cheyyi</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Cut Border</label><select id="opt-passport-border" ${inp}><option value="yes" selected>Cut border include</option><option value="no">No border</option></select>`+
     `<input id="opt-passport-name" placeholder="Name (strip kosam)" ${inp}><input id="opt-passport-date" type="date" ${inp}>`+
-    `<div style="font-size:12px;margin:2px">AI background change: person ni detect chesi background marchutundi. Remove background select chesthe single photo transparent PNG download avuthundi (sheet/copies/strip apply avvavu). First time internet kavali; internet lekapothe plain background auto remove avuthundi.</div>`;
+    `<div style="font-size:12px;margin:2px">Full photo upload cheyyi: passport size crop area fixed ga vastundi, drag chesi side / kinda / any direction move cheyyi — output aa crop eh 413×531 passport photo avuthundi. AI background change: person ni detect chesi background marchutundi. Anni options lo image matrame download avuthundi, PDF ledu. Remove background select chesthe single photo transparent PNG download avuthundi (sheet/copies/strip apply avvavu). First time internet kavali; internet lekapothe plain background auto remove avuthundi.</div>`;
   if(m==="RESIZE")return `<select id="opt-resize-preset" ${inp}><option value="passport">Passport 413x531, 50KB</option><option value="photo">Photo 200x230, 50KB</option><option value="signature">Signature 140x60, 20KB</option><option value="ssc_photo">SSC Photo 413x531, 50KB</option><option value="ssc_sign">SSC Signature 472x236, 20KB</option><option value="upsc_photo">UPSC Photo 350x350, 300KB</option><option value="bank_photo">Bank/IBPS Photo 200x230, 50KB</option><option value="bank_sign">Bank/IBPS Signature 140x60, 20KB</option><option value="custom">Custom size / KB</option></select><br>`+
     `<label style="font-size:14px;font-weight:bold">Background / Signature</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option><option value="blue">Blue ball-pen sharp thin + Transparent PNG + White (signature)</option><option value="remove_sig">Remove background — Transparent PNG (signature, original colour)</option><option value="remove_photo">Remove background — Transparent PNG (photo / image)</option></select>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
-  if(m==="PDF_SPLIT")return `<select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
+  if(m==="PDF_MERGE")return `<div id="pdfprev-PDF_MERGE"></div><div style="font-size:12px;margin:2px">Files add cheyyi: page preview vastundi, andulo pages select / order ↑↓ / rotate ⟳ chesi Convert cheyyi. First time internet kavali.</div>`;
+  if(m==="PDF_SPLIT")return `<div id="pdfprev-PDF_SPLIT"></div><select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
   if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (CAPS + numbers, e.g. ABCD1990)" autocapitalize="characters" autocomplete="off" oninput="aadhaarPwInput(this)" style="width:100%;text-transform:uppercase"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><br>`+
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
-  if(m==="PDF_PAGES")return `<select id="opt-pdfpages-action" ${inp}><option value="rotate90">Rotate 90°</option><option value="rotate180">Rotate 180°</option><option value="rotate270">Rotate 270°</option><option value="delete">Delete pages</option></select>`+
+  if(m==="PDF_CROP")return `<div id="pdfprev-PDF_CROP"></div><div style="font-size:12px;margin:2px">PDF add cheyyi: page preview vastundi, pages select chesi pedda preview lo crop area drag/resize cheyyi. First time internet kavali.</div>`;
+  if(m==="PDF_PAGES")return `<div id="pdfprev-PDF_PAGES"></div><select id="opt-pdfpages-action" ${inp}><option value="rotate90">Rotate 90°</option><option value="rotate180">Rotate 180°</option><option value="rotate270">Rotate 270°</option><option value="delete">Delete pages</option></select>`+
     `<input id="opt-pdfpages-pages" placeholder="Pages e.g. 1,3-5 (rotate ki blank = all pages)" ${inp}>`+
     `<div style="font-size:12px;margin:2px">Delete ki page numbers ivvandi. First time internet kavali.</div>`;
-  if(m==="OCR_EDITOR")return `<div style="font-size:12px;margin:2px">PDF or image upload cheyyi. OCR text kindha edit cheyachu. First time internet kavali.</div>`+
+  if(m==="IMG_TEXT")return ocrLangSelect("opt-imgtext-lang",inp);
+  if(m==="OCR_EDITOR")return ocrLangSelect("opt-ocreditor-lang",inp)+`<div style="font-size:12px;margin:2px">PDF or image upload cheyyi: document preview vastundi. PDF loni original text line click chesi, scanned PDF / image ayithe Scan Text Edit (OCR) chesi line click chesi ade font/style/size/colour tho edit cheyyi — any language/script (Telugu, Hindi, Kannada, Tamil, Urdu, Arabic, Chinese, anni). Add Text, image, white cover, draw kuda unnayi. Convert OCR chesaka edited document PDF / JPEG / Word download cheyyi. OCR first time internet kavali.</div>`+
+    `<div id="ocredit-wrap"></div>`+
     `<textarea id="opt-ocreditor-text" rows="10" placeholder="OCR text ikkada vastundi. Edit chesi download cheyyi." style="width:92%;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"></textarea>`+
-    `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt')">Download TXT</button>`+
-    `<button type="button" class="choose" onclick="downloadOcrEditor('doc')">Download DOC</button>`+
-    `<button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button></div>`;
+    `<div><button type="button" class="choose" onclick="downloadOcrEditor('pdf')">Download PDF</button>`+
+    `<button type="button" class="choose" onclick="downloadOcrEditor('jpeg')">Download JPEG</button>`+
+    `<button type="button" class="choose" onclick="downloadOcrEditor('doc')">Download Word</button>`+
+    `<button type="button" class="choose" onclick="downloadOcrEditor('txt')">Download TXT</button></div>`;
   if(m==="IMG_FORMAT")return `<select id="opt-imgformat-type" ${inp}><option value="jpg">Convert to JPG</option><option value="jpeg">Convert to JPEG</option><option value="png">Convert to PNG</option><option value="webp">Convert to WebP</option><option value="png_remove">Remove Background + PNG (Transparent)</option></select>`+
     `<div style="font-size:12px;margin:2px">Remove Background: photo/image background teesesi transparent PNG download avuthundi. Person photo ki AI first time internet kavali; plain background internet lekunda kuda remove avuthundi.</div>`;
   if(m==="IMG_COMPRESS")return `<input id="opt-imgcompress-kb" type="number" value="100" placeholder="Target KB" ${inp}>`;
@@ -1015,7 +1054,7 @@ function extraControls(m){
     const uploads=CP_CARDS[m].slots.map(([slot,label],i)=>
       `<button type="button" class="${i?"add":"choose"}" onclick="pickCardPhoto('${slot}')">Upload ${kind==="ocr"?"Image for Text":kind==="single"?"Single Image":label+" Photo"}</button>`).join("");
     const previews=CP_CARDS[m].slots.map(([slot])=>`<div id="cardphoto-${slot}"></div>`).join("");
-    const ocrBox=(kind!=="ocr")?"":
+    const ocrBox=(kind!=="ocr")?"":ocrLangSelect("opt-cardphoto-ocr-lang",inp)+
       `<textarea id="opt-cardphoto-ocr-text" rows="10" placeholder="OCR text ikkada vastundi. Edit chesi download cheyyi." style="width:92%;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa"></textarea>`+
       `<div><button type="button" class="choose" onclick="downloadOcrEditor('txt','opt-cardphoto-ocr-text')">Download TXT</button>`+
       `<button type="button" class="choose" onclick="downloadOcrEditor('doc','opt-cardphoto-ocr-text')">Download DOC</button>`+
@@ -1024,7 +1063,7 @@ function extraControls(m){
       frontback:"Any card photo front + back separate ga upload cheyyi: auto crop + align + print enhance. Full image preview lo corners / edges drag chesi adjust cheyachu, magnifier vastundi. Rotate Left/Right + fine angle kuda undi. Output PDF matrame: Front + Back side-by-side okka A4 PDF page lo. Separate images download avvavu.",
       single:"Single image A4 paper preview lo vastundi — image drag chesi move cheyyi, corners / sides drag chesi paper lo entha size kavalo set cheyyi. Portrait A4 preview, output exact ga A4 PDF matrame. Separate image download avvadu.",
       fullpage:"Front + Back side-by-side okka A4 page lone: Front left, Back right. Page Orientation default Portrait A4; kavali ante Landscape A4 select cheyyi. Upload cheyyagane direct full image preview vastundi — andulo corners / edges drag chesi crop cheyyi, separate Crop Corners step ledu. Output 1-page A4 PDF matrame, separate images levu.",
-      ocr:"Photo upload cheyyi, any direction auto detect, English + Telugu text edit chesi TXT/DOC/PDF download cheyachu (first time internet kavali)."
+      ocr:"Photo upload cheyyi, any direction auto detect, Any language text edit chesi TXT/DOC/PDF download cheyachu (first time internet kavali)."
     }[kind];
     return ai+orient+`<div>${uploads}</div>`+previews+ocrBox+
       `<div style="font-size:12px;margin:2px">${help} AI built-in offline — internet lekunda work avuthundi.</div>`;
@@ -1055,6 +1094,114 @@ function centerCropRatio(loaded,ratio){ // ratio = width/height
   if(w/h>ratio)w=Math.round(h*ratio);else h=Math.round(w/ratio);
   return cropCanvas(src,(src.width-w)/2,(src.height-h)/2,(src.width+w)/2,(src.height+h)/2);
 }
+
+// __PASSPORT_CROP_START__
+// Passport fixed crop area (29 Dec 2026): full photo meeda passport ratio
+// (35:45) crop area FIXED size lo vastundi; user drag chesi side / kinda /
+// any direction move chestadu, output aa crop eh 413x531 avuthundi.
+// Crop size resize ledu — area move matrame.
+const PASSPORT_CROP_RATIO=35/45,PASSPORT_CROP_SCALE=0.76;
+function passportCropRect(W,H,pos){
+  const w=Math.min(W,H*PASSPORT_CROP_RATIO)*PASSPORT_CROP_SCALE,h=w/PASSPORT_CROP_RATIO;
+  const maxX=Math.max(0,W-w),maxY=Math.max(0,H-h);
+  let x=pos?pos.x*W:maxX/2;          // default: side centre
+  let y=pos?pos.y*H:maxY*0.15;       // default: konchem paina (face side)
+  x=Math.min(maxX,Math.max(0,x));y=Math.min(maxY,Math.max(0,y));
+  return{x,y,w,h};
+}
+function passportCropDefaultPos(W,H){
+  const r=passportCropRect(W,H,null);return{x:r.x/W,y:r.y/H};
+}
+function passportCropCanvas(loaded,file){
+  const src=imageToCanvas(loaded,3000);
+  const pos=file?passportCropPos.get(file):null;
+  const r=passportCropRect(src.width,src.height,pos);
+  return cropCanvas(src,r.x,r.y,r.x+r.w,r.y+r.h);
+}
+function syncPassportCropPreview(){
+  const wrap=$("passport-crop-wrap");if(!wrap)return;
+  const file=(queues.PASSPORT&&queues.PASSPORT[0])||null;
+  if(!file){
+    passportCropToken++;passportCropFile=null;
+    if(passportCropUrl){URL.revokeObjectURL(passportCropUrl);passportCropUrl="";}
+    wrap.innerHTML='<div style="border:2px dashed #c9a227;border-radius:12px;padding:12px;margin:6px 2px;font-size:13px">📸 Full photo upload cheyyi — ikkada fixed passport crop area vastundi. Area ni drag chesi side / kinda / any direction move cheyyi.</div>';
+    return;
+  }
+  if(file===passportCropFile&&wrap.querySelector("#passport-crop-stage"))return;
+  passportCropFile=file;const token=++passportCropToken;
+  if(passportCropUrl)URL.revokeObjectURL(passportCropUrl);
+  const url=URL.createObjectURL(file);passportCropUrl=url;
+  const img=new Image();
+  img.onload=()=>{if(token!==passportCropToken||passportCropFile!==file)return;
+    if(!passportCropPos.has(file))
+      passportCropPos.set(file,passportCropDefaultPos(img.naturalWidth,img.naturalHeight));
+    renderPassportCropPreview(file,url,img);};
+  img.onerror=()=>{if(token===passportCropToken)
+    wrap.innerHTML='<div style="border:2px dashed #c9a227;border-radius:12px;padding:12px;margin:6px 2px;font-size:13px">Photo preview load avvaledu buddie.</div>';};
+  img.src=url;
+}
+function renderPassportCropPreview(file,url,img){
+  const wrap=$("passport-crop-wrap");if(!wrap)return;
+  wrap.innerHTML=
+   '<div style="font-weight:bold;margin:8px 2px 4px">Passport Crop Area — drag chesi move cheyyi 👆</div>'+
+   '<div style="text-align:center"><div id="passport-crop-stage" tabindex="0" aria-label="Passport crop area, drag chesi move cheyyi" style="position:relative;display:inline-block;max-width:100%;line-height:0;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move;background:#222">'+
+   '<img id="passport-crop-img" src="'+url+'" alt="Full photo" draggable="false" style="display:block;max-width:100%;max-height:520px;width:auto;height:auto;pointer-events:none">'+
+   '<div id="passport-crop-box" style="position:absolute;border:3px solid #ffd700;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,.48);box-sizing:border-box;pointer-events:none;background:linear-gradient(to right,transparent calc(33.33% - 1px),rgba(255,215,0,.55) 33.33%,transparent calc(33.33% + 1px)),linear-gradient(to right,transparent calc(66.66% - 1px),rgba(255,215,0,.55) 66.66%,transparent calc(66.66% + 1px)),linear-gradient(to bottom,transparent calc(33.33% - 1px),rgba(255,215,0,.55) 33.33%,transparent calc(33.33% + 1px)),linear-gradient(to bottom,transparent calc(66.66% - 1px),rgba(255,215,0,.55) 66.66%,transparent calc(66.66% + 1px))">'+
+   '<span style="position:absolute;top:4px;left:4px;background:#ffd700;color:#000;font-size:11px;font-weight:bold;line-height:1.2;padding:2px 6px;border-radius:8px">✥ Passport 35×45</span></div></div></div>'+
+   '<div style="display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 2px">'+
+   '<canvas id="passport-crop-thumb" width="126" height="162" style="width:84px;height:108px;border:2px solid #c9a227;border-radius:8px;background:#fff"></canvas>'+
+   '<div style="font-size:13px;text-align:left">Crop Preview<br><b>413 × 531</b><br>Area move chesthe<br>preview maruthundi</div></div>';
+  const stage=$("passport-crop-stage"),box=$("passport-crop-box"),thumb=$("passport-crop-thumb");
+  const W=img.naturalWidth,H=img.naturalHeight;
+  function update(){
+    const pos=passportCropPos.get(file)||passportCropDefaultPos(W,H);
+    const r=passportCropRect(W,H,pos);
+    passportCropPos.set(file,{x:r.x/W,y:r.y/H});
+    box.style.left=(r.x/W*100)+"%";box.style.top=(r.y/H*100)+"%";
+    box.style.width=(r.w/W*100)+"%";box.style.height=(r.h/H*100)+"%";
+    const tx=thumb.getContext("2d");
+    tx.fillStyle="#fff";tx.fillRect(0,0,thumb.width,thumb.height);
+    tx.imageSmoothingEnabled=true;tx.imageSmoothingQuality="high";
+    tx.drawImage(img,r.x,r.y,r.w,r.h,0,0,thumb.width,thumb.height);
+  }
+  let drag=null;
+  function frac(e){const b=stage.getBoundingClientRect();
+    return{x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height};}
+  stage.addEventListener("pointerdown",e=>{
+    if(busy)return;e.preventDefault();
+    const p=frac(e),pos=passportCropPos.get(file)||passportCropDefaultPos(W,H);
+    const r=passportCropRect(W,H,pos),wF=r.w/W,hF=r.h/H;
+    let x=pos.x,y=pos.y;
+    if(p.x<x||p.x>x+wF||p.y<y||p.y>y+hF){x=p.x-wF/2;y=p.y-hF/2;} // bayata tap chesthe area akkadiki vastundi
+    passportCropPos.set(file,{x,y});update();
+    stage.style.cursor="grabbing";
+    const cp=passportCropPos.get(file);drag={dx:p.x-cp.x,dy:p.y-cp.y};
+    try{stage.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  stage.addEventListener("pointermove",e=>{
+    if(!drag){const p=frac(e),pos=passportCropPos.get(file)||passportCropDefaultPos(W,H);
+      const r=passportCropRect(W,H,pos);
+      stage.style.cursor=(p.x>=pos.x&&p.x<=pos.x+r.w/W&&p.y>=pos.y&&p.y<=pos.y+r.h/H)?"pointer":"move";return;}
+    if(busy)return;e.preventDefault();const p=frac(e);
+    passportCropPos.set(file,{x:p.x-drag.dx,y:p.y-drag.dy});update();
+    const cp=passportCropPos.get(file);drag={dx:p.x-cp.x,dy:p.y-cp.y};
+  });
+  const endDrag=()=>{drag=null;stage.style.cursor="pointer";};
+  stage.addEventListener("pointerup",endDrag);
+  stage.addEventListener("pointercancel",endDrag);
+  stage.addEventListener("keydown",e=>{
+    const step=e.shiftKey?0.05:0.01;let dx=0,dy=0;
+    if(e.key==="ArrowLeft")dx=-step;else if(e.key==="ArrowRight")dx=step;
+    else if(e.key==="ArrowUp")dy=-step;else if(e.key==="ArrowDown")dy=step;
+    else return;
+    e.preventDefault();if(busy)return;
+    const pos=passportCropPos.get(file)||passportCropDefaultPos(W,H);
+    passportCropPos.set(file,{x:pos.x+dx,y:pos.y+dy});update();
+  });
+  update();
+}
+// __PASSPORT_CROP_END__
+
 
 // Passport background change (AI): MediaPipe Selfie Segmentation person mask,
 // lazy-loaded from CDN on first background change (internet first use, like OCR).
@@ -1337,9 +1484,11 @@ function signatureAlpha(d,w,h){
     const a=alpha[y*w+x];
     if(a>0&&a<0.38&&!strongNear(x,y))alpha[y*w+x]=0;
   }
-  // Strong ruled line: a near-continuous run across >=40% of the width in
-  // one row, mostly not solid ink (a signature flourish is solid ink).
-  // Adjacent rows of such a line go too; ink crossing the line is kept.
+  // Strong ruled line, ANY colour (blue/black/brown/red): a near-continuous
+  // run across >=55% of the width in one row is a ruled line even when it
+  // is dark and solid; a signature flourish is far shorter. Shorter runs
+  // (>=40%) go only when mostly not solid ink. Adjacent rows of such a
+  // line go too; signature ink crossing the line is kept.
   const runs=new Int32Array(h),lineRow=new Uint8Array(h);
   for(let y=0;y<h;y++){
     let cur=0,best=0,mask=0,strong=0;
@@ -1348,16 +1497,25 @@ function signatureAlpha(d,w,h){
       if(a>0.04){cur++;mask++;if(a>0.92)strong++;if(cur>best)best=cur;}else cur=0;
     }
     runs[y]=best;
-    if(best>=0.40*w&&mask>0&&strong/mask<0.75)lineRow[y]=1;
+    if(best>=0.55*w||(best>=0.40*w&&mask>0&&strong/mask<0.75))lineRow[y]=1;
   }
   for(let y=0;y<h;y++)if(lineRow[y])
     for(const yy of[y-1,y+1])if(yy>=0&&yy<h&&runs[yy]>=0.25*w)lineRow[yy]=2;
+  const crossDy=Math.max(4,Math.round(0.018*h));
+  const inkBeyond=(x,y)=>{
+    for(let dx=-1;dx<=1;dx++){
+      const xx=x+dx;if(xx<0||xx>=w)continue;
+      if(y-crossDy>=0&&alpha[(y-crossDy)*w+xx]>0.7)return true;
+      if(y+crossDy<h&&alpha[(y+crossDy)*w+xx]>0.7)return true;
+    }
+    return false;
+  };
   for(let y=0;y<h;y++){
     if(!lineRow[y])continue;
     for(let x=0;x<w;x++){
       const a=alpha[y*w+x];
       if(a<=0.04)continue;
-      const inkCross=a>0.92&&((y-3>=0&&alpha[(y-3)*w+x]>0.7)||(y+3<h&&alpha[(y+3)*w+x]>0.7));
+      const inkCross=a>0.92&&inkBeyond(x,y);
       if(!inkCross)alpha[y*w+x]=0;
     }
   }
@@ -1383,12 +1541,12 @@ function signatureAlpha(d,w,h){
     }
     const largeThr=Math.max(40,n*0.0004);
     const isLine=c=>{const bw=c.x1-c.x0+1,bh=c.y1-c.y0+1;
-      return (bw>0.18*w&&bh<0.035*h&&bw/bh>25)||
-             (bh>0.18*h&&bw<0.035*w&&bh/bw>25);};
+      return (bw>0.35*w&&bh<0.06*h&&bw/bh>12)||(bw>0.60*w&&bh<0.10*h)||
+             (bh>0.35*h&&bw<0.06*w&&bh/bw>12)||(bh>0.60*h&&bw<0.10*w);};
     // A ruled-line fragment far above/below the main signature cluster
     // (thin, separated by a clear gap) is paper, not a flourish.
     let main=null;
-    for(const c of comps)if(!main||c.area>main.area)main=c;
+    for(const c of comps)if(!isLine(c)&&(!main||c.area>main.area))main=c;
     const isFarLine=c=>main&&c!==main&&(c.y1-c.y0+1)<0.08*h&&
       (c.y0>main.y1+0.09*h||c.y1<main.y0-0.09*h);
     let bx0=w,bx1=0,by0=h,by1=0,hasLarge=false;
@@ -1463,6 +1621,64 @@ function signatureTransparentPixels(d,w,h){
   for(let i=0,p=0;i<d.length;i+=4,p++)d[i+3]=Math.round((alpha[p]||0)*255);
   return d;
 }
+function signatureBBox(canvas,transparent){
+  // Ink bounding box of a processed signature canvas. Transparent mode:
+  // alpha>28 is ink (faint line remnants excluded). White mode:
+  // clearly-not-white is ink.
+  const w=canvas.width,h=canvas.height;
+  const d=canvas.getContext("2d").getImageData(0,0,w,h).data;
+  let x0=w,x1=-1,y0=h,y1=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*4;
+    const ink=transparent?d[i+3]>28:
+      (0.299*d[i]+0.587*d[i+1]+0.114*d[i+2]<230);
+    if(ink){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  }
+  return x1<0?null:{x0,y0,x1,y1};
+}
+function cropToSignature(canvas,transparent){
+  // Auto-crop tight to the signature (small padding), so a signature
+  // sitting small in the middle of a big photo fills the output.
+  const b=signatureBBox(canvas,transparent);
+  if(!b)return canvas;
+  const padX=Math.max(4,Math.round((b.x1-b.x0+1)*0.02));
+  const padY=Math.max(4,Math.round((b.y1-b.y0+1)*0.04));
+  const sx=Math.max(0,b.x0-padX),sy=Math.max(0,b.y0-padY);
+  const sw=Math.min(canvas.width,b.x1+padX+1)-sx;
+  const sh=Math.min(canvas.height,b.y1+padY+1)-sy;
+  const c=document.createElement("canvas");c.width=sw;c.height=sh;
+  c.getContext("2d").drawImage(canvas,sx,sy,sw,sh,0,0,sw,sh);
+  return c;
+}
+function fitSignatureCanvas(src,OW,OH,whiteBg){
+  // Enlarge the cropped signature to fill the output (96% width /
+  // 92% height, aspect preserved, centred, nothing cut).
+  const c=document.createElement("canvas");c.width=OW;c.height=OH;
+  const x=c.getContext("2d");
+  if(whiteBg){x.fillStyle="white";x.fillRect(0,0,OW,OH);}
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+  const sc=Math.min(OW*0.96/src.width,OH*0.92/src.height);
+  const dw=Math.max(1,Math.round(src.width*sc));
+  const dh=Math.max(1,Math.round(src.height*sc));
+  x.drawImage(src,Math.round((OW-dw)/2),Math.round((OH-dh)/2),dw,dh);
+  return c;
+}
+function signatureWorkCanvas(loaded){
+  // Full photo on white at working size (max 1600px) for signature
+  // modes; crop-to-signature happens after the ink mask is applied.
+  // Small photos are enlarged first (mask/component cleanup needs
+  // real stroke size); big photos are capped at 1600px.
+  const sc=Math.min(1600/loaded.width,1600/loaded.height,
+    Math.max(1,1120/loaded.width));
+  const c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(loaded.width*sc));
+  c.height=Math.max(1,Math.round(loaded.height*sc));
+  const x=c.getContext("2d");
+  x.fillStyle="white";x.fillRect(0,0,c.width,c.height);
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+  x.drawImage(loaded.img,0,0,c.width,c.height);
+  return c;
+}
 // __IMPROVEMENT_HELPERS_END__
 function applyPixelFn(canvas,fn){
   const x=canvas.getContext("2d"),img=x.getImageData(0,0,canvas.width,canvas.height);
@@ -1502,7 +1718,7 @@ async function convertPassport(){
     statusEl.textContent="Making passport photo: "+file.name+" ...";
     const loaded=await loadImageFile(file);
     try{
-      const crop=centerCropRatio(loaded,35/45);
+      const crop=passportCropCanvas(loaded,file);
       const one=document.createElement("canvas");one.width=413;one.height=531;
       const ox=one.getContext("2d");ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality="high";
       ox.drawImage(crop,0,0,413,531);
@@ -1548,13 +1764,11 @@ async function convertPassport(){
             if(wantBorder)passportCutBorder(x,px,py,L.photoW,L.photoH);
           }
         }
+        // Passport Photo: image matrame download, PDF ledu (29 Dec 2026).
         await downloadCanvas(sh,base+"_passport_"+copies+"copies.jpg");
-        const blob=await canvasJpegBlob(sh,0.95);
-        const pdf=buildImagesPdf([{jpeg:new Uint8Array(await blob.arrayBuffer()),width:sh.width,height:sh.height,
-          pageW:sheet==="a4"?595.28:432,pageH:sheet==="a4"?841.89:288,margin:0}]);
-        await downloadBlob(new Blob([pdf],{type:"application/pdf"}),base+"_passport_"+copies+"copies.pdf");
       }
     }finally{URL.revokeObjectURL(loaded.url);}
+    passportCropPos.delete(file);
     queues.PASSPORT=queues.PASSPORT.filter(x=>x!==file);renderLists();
   }
   return true;
@@ -1578,15 +1792,9 @@ async function convertResize(){
         // avvavu), enlarged output, transparent PNG + white JPG rendu.
         const OW=Math.min(1600,Math.max(W*4,1120)),OH=Math.round(OW*H/W);
         const makeBlue=transparent=>{
-          const c=document.createElement("canvas");c.width=OW;c.height=OH;
-          const x=c.getContext("2d");
-          x.fillStyle="white";x.fillRect(0,0,OW,OH);
-          x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
-          const sc=Math.min(OW/loaded.width,OH/loaded.height);
-          const dw=Math.round(loaded.width*sc),dh=Math.round(loaded.height*sc);
-          x.drawImage(loaded.img,(OW-dw)/2,(OH-dh)/2,dw,dh);
+          const c=signatureWorkCanvas(loaded);
           applyPixelFn(c,(d,w,h)=>blueSignaturePixels(d,w,h,transparent));
-          return c;
+          return fitSignatureCanvas(cropToSignature(c,transparent),OW,OH,!transparent);
         };
         const whiteBlob=await canvasJpegBlob(makeBlue(false),0.96);
         const transBlob=await new Promise(r=>makeBlue(true).toBlob(r,"image/png"));
@@ -1599,14 +1807,9 @@ async function convertResize(){
         // Remove background (signature original colour): full signature
         // fit, enlarged like blue mode, transparent PNG matrame.
         const OW=Math.min(1600,Math.max(W*4,1120)),OH=Math.round(OW*H/W);
-        const c=document.createElement("canvas");c.width=OW;c.height=OH;
-        const x=c.getContext("2d");
-        x.fillStyle="white";x.fillRect(0,0,OW,OH);
-        x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
-        const sc=Math.min(OW/loaded.width,OH/loaded.height);
-        const dw=Math.round(loaded.width*sc),dh=Math.round(loaded.height*sc);
-        x.drawImage(loaded.img,(OW-dw)/2,(OH-dh)/2,dw,dh);
-        applyPixelFn(c,signatureTransparentPixels);
+        const work=signatureWorkCanvas(loaded);
+        applyPixelFn(work,signatureTransparentPixels);
+        const c=fitSignatureCanvas(cropToSignature(work,true),OW,OH,false);
         const blob=await new Promise(r=>c.toBlob(r,"image/png"));
         if(!blob)throw new Error("Remove background avvaledu buddie. Points deduct avvaledu.");
         await chargeOne("RESIZE");
@@ -1627,11 +1830,17 @@ async function convertResize(){
         await downloadBlob(blob,baseName(file.name)+"_remove_bg_"+W+"x"+H+".png");
         statusEl.textContent=file.name+": Remove background "+W+"x"+H+" transparent PNG ready";
       }else{
-      const crop=centerCropRatio(loaded,W/H);
-      const c=document.createElement("canvas");c.width=W;c.height=H;
-      const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
-      x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(crop,0,0,W,H);
-      if(whitenEl&&whitenEl.value==="yes")applyPixelFn(c,whitenPixels);
+      let c;
+      if(whitenEl&&whitenEl.value==="yes"){
+        const work=signatureWorkCanvas(loaded);
+        applyPixelFn(work,whitenPixels);
+        c=fitSignatureCanvas(cropToSignature(work,false),W,H,true);
+      }else{
+        const crop=centerCropRatio(loaded,W/H);
+        c=document.createElement("canvas");c.width=W;c.height=H;
+        const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
+        x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(crop,0,0,W,H);
+      }
       const{blob}=await jpegUnderKB(c,KB);
       await chargeOne("RESIZE");
       await downloadBlob(blob,baseName(file.name)+"_"+W+"x"+H+".jpg");
@@ -1705,16 +1914,158 @@ function loadPdfLib(){
   });
   return pdfLibPromise;
 }
+
+// ---- PDF page preview: Merge / Split / Rotate-Delete / Crop ----
+// Preview lone options: page select, order up/down, rotate, crop area.
+const PDF_PREV_MODES=["PDF_MERGE","PDF_SPLIT","PDF_PAGES","PDF_CROP"];
+const pdfPrev={};let pdfPrevToken=0;
+function pdfPrevSig(files){return files.map(f=>f.name+"|"+f.size+"|"+(f.lastModified||0)).join(";;");}
+function pdfPrevState(mode){
+  if(!pdfPrev[mode])pdfPrev[mode]={sig:"",items:[],crop:{x:0.08,y:0.08,w:0.84,h:0.84},cropIdx:0,loading:false};
+  return pdfPrev[mode];
+}
+function syncPdfPreviews(){for(const m of PDF_PREV_MODES){try{syncPdfPreview(m);}catch(e){}}}
+function syncPdfPreview(mode){
+  const wrap=$("pdfprev-"+mode);if(!wrap)return;
+  const files=queues[mode]||[];const st=pdfPrevState(mode);const sig=pdfPrevSig(files);
+  if(!files.length){st.sig="";st.items=[];wrap.innerHTML="";return;}
+  if(st.sig===sig&&st.items.length){renderPdfPreview(mode);return;}
+  st.sig=sig;st.items=[];st.cropIdx=0;st.loading=true;
+  const token=++pdfPrevToken;st.token=token;
+  wrap.innerHTML='<div style="font-weight:bold;margin:8px 2px 4px">📄 Page Preview loading...</div>';
+  (async()=>{
+    const items=[];
+    for(let fi=0;fi<files.length;fi++){
+      const file=files[fi];
+      const data=new Uint8Array(await file.arrayBuffer());
+      const pdf=await pdfjsLib.getDocument({data}).promise;
+      for(let p=1;p<=pdf.numPages;p++){
+        if(items.length>=120)break;
+        const page=await pdf.getPage(p);
+        const vp0=page.getViewport({scale:1});
+        const scale=Math.min(0.45,220/Math.max(vp0.width,vp0.height));
+        const vp=page.getViewport({scale});
+        const c=document.createElement("canvas");c.width=Math.max(1,Math.round(vp.width));c.height=Math.max(1,Math.round(vp.height));
+        const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,c.width,c.height);
+        await page.render({canvasContext:x,viewport:vp}).promise;
+        items.push({file,fileIdx:fi,page:p,thumb:c.toDataURL("image/jpeg",0.72),selected:true,rot:0});
+        if(st.token!==token)return;
+      }
+      try{await pdf.destroy();}catch(e){}
+    }
+    if(st.token!==token||pdfPrevSig(queues[mode]||[])!==sig)return;
+    st.items=items;st.loading=false;renderPdfPreview(mode);
+  })().catch(e=>{if(st.token===token){st.loading=false;wrap.innerHTML='<div style="font-size:13px;margin:6px">Preview load avvaledu buddie — file password/corrupt check cheyyi. Convert try cheyachu.</div>';}});
+}
+function pdfPrevEsc(s){return String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));}
+function renderPdfPreview(mode){
+  const wrap=$("pdfprev-"+mode);if(!wrap)return;
+  const st=pdfPrevState(mode);if(!st.items.length)return;
+  const sel=st.items.filter(i=>i.selected).length;
+  const btn=(label,fn)=>`<button type="button" class="choose" style="padding:5px 9px;font-size:13px" onclick="${fn}">${label}</button>`;
+  let html='<div style="font-weight:bold;margin:8px 2px 4px">📄 Page Preview — options ikkade select cheyyi</div>'+
+   '<div style="font-size:13px;margin:2px">'+sel+" / "+st.items.length+" pages selected"+
+   (mode==="PDF_MERGE"?" • ↑↓ order marchi, ⟳ rotate cheyyi":mode==="PDF_SPLIT"?" • kavalsina pages select cheyyi, ↑↓ order, ⟳ rotate":
+    mode==="PDF_PAGES"?" • pages select chesi ⟳ rotate / delete cheyyi, ↑↓ order marchachu":
+    " • pages select chesi, kindha pedda preview lo crop area drag/resize cheyyi")+"</div>"+
+   '<div>'+btn("Select All",`pdfPrevSelectAll('${mode}',true)`)+btn("Select None",`pdfPrevSelectAll('${mode}',false)`)+"</div>"+
+   '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0">';
+  st.items.forEach((it,i)=>{
+    html+=`<div style="width:104px;border:2px solid ${it.selected?"#d4af37":"#888"};border-radius:10px;padding:5px;opacity:${it.selected?1:0.45}">`+
+     `<div style="height:118px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;border-radius:6px;cursor:pointer" onclick="pdfPrevPick('${mode}',${i})" title="Crop preview ki ee page">`+
+     `<img src="${it.thumb}" style="max-width:96px;max-height:114px;transform:rotate(${it.rot}deg)" alt="page ${it.page}"></div>`+
+     `<label style="font-size:12px;font-weight:bold;display:block;margin:4px 0;word-break:break-all"><input type="checkbox" ${it.selected?"checked":""} onchange="pdfPrevToggle('${mode}',${i},this.checked)"> ${pdfPrevEsc(it.file.name)}<br>Page ${it.page}${it.rot?" • "+it.rot+"°":""}</label>`+
+     `<div>${btn("↑",`pdfPrevMove('${mode}',${i},-1)`)}${btn("↓",`pdfPrevMove('${mode}',${i},1)`)}${btn("⟳",`pdfPrevRotate('${mode}',${i})`)}</div></div>`;
+  });
+  html+="</div>";
+  if(mode==="PDF_CROP"){
+    const it=st.items[Math.min(st.cropIdx,st.items.length-1)]||st.items[0];const cr=st.crop;
+    html+='<div style="font-weight:bold;margin:6px 2px">✂ Crop Area — box drag chesi move cheyyi, corner drag chesi size marchi</div>'+
+     `<div style="font-size:13px">Crop page: ${pdfPrevEsc(it.file.name)} Page ${it.page} • ee crop selected pages anni ki apply avuthundi</div>`+
+     `<div id="pdfcrop-stage" style="position:relative;width:min(92%,430px);margin:8px auto;background:#fff;border:1px solid #888;border-radius:8px;overflow:hidden;touch-action:none">`+
+     `<img src="${it.thumb}" draggable="false" style="width:100%;display:block;transform:rotate(${it.rot}deg)">`+
+     `<div id="pdfcrop-box" style="position:absolute;left:${cr.x*100}%;top:${cr.y*100}%;width:${cr.w*100}%;height:${cr.h*100}%;border:3px solid #d4af37;box-shadow:0 0 0 999px rgba(0,0,0,.38);box-sizing:border-box;cursor:move">`+
+     `<div id="pdfcrop-handle" style="position:absolute;right:-13px;bottom:-13px;width:26px;height:26px;border-radius:50%;background:#d4af37;border:2px solid #000;cursor:pointer"></div></div></div>`+
+     '<div>'+btn("Crop Reset",`pdfPrevCropReset('${mode}')`)+"</div>";
+  }
+  wrap.innerHTML=html;
+  if(mode==="PDF_CROP")bindPdfCropDrag(mode);
+}
+function bindPdfCropDrag(mode){
+  const stage=$("pdfcrop-stage"),box=$("pdfcrop-box"),handle=$("pdfcrop-handle");
+  if(!stage||!box)return;const st=pdfPrevState(mode);let drag=null;
+  const frac=e=>{const r=stage.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};};
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const update=()=>{const cr=st.crop;cr.w=Math.max(0.05,Math.min(cr.w,1-cr.x));cr.h=Math.max(0.05,Math.min(cr.h,1-cr.y));
+    cr.x=Math.max(0,Math.min(cr.x,1-cr.w));cr.y=Math.max(0,Math.min(cr.y,1-cr.h));
+    box.style.left=cr.x*100+"%";box.style.top=cr.y*100+"%";box.style.width=cr.w*100+"%";box.style.height=cr.h*100+"%";};
+  box.addEventListener("pointerdown",e=>{e.preventDefault();const p=frac(e);
+    drag={type:e.target===handle?"resize":"move",sx:p.x,sy:p.y,crop:{...st.crop}};
+    if(handle)handle.classList.add("dragging-handle");
+    box.style.cursor="grabbing";
+    try{box.setPointerCapture(e.pointerId);}catch(err){}});
+  box.addEventListener("pointermove",e=>{if(!drag)return;const p=frac(e),dx=p.x-drag.sx,dy=p.y-drag.sy;
+    if(drag.type==="move"){st.crop.x=drag.crop.x+dx;st.crop.y=drag.crop.y+dy;}
+    else{st.crop.w=drag.crop.w+dx;st.crop.h=drag.crop.h+dy;}
+    update();});
+  const end=()=>{drag=null;box.style.cursor="move";
+    if(handle)handle.classList.remove("dragging-handle");};
+  box.addEventListener("pointerup",end);box.addEventListener("pointercancel",end);
+  stage.addEventListener("pointerdown",e=>{if(e.target===box||e.target===handle)return;
+    const p=frac(e);st.crop.x=clamp(p.x-st.crop.w/2);st.crop.y=clamp(p.y-st.crop.h/2);update();});
+}
+function pdfPrevToggle(mode,i,on){const st=pdfPrevState(mode);if(st.items[i])st.items[i].selected=!!on;renderPdfPreview(mode);}
+function pdfPrevSelectAll(mode,on){pdfPrevState(mode).items.forEach(i=>i.selected=!!on);renderPdfPreview(mode);}
+function pdfPrevMove(mode,i,d){const st=pdfPrevState(mode),j=i+d;
+  if(j<0||j>=st.items.length)return;[st.items[i],st.items[j]]=[st.items[j],st.items[i]];
+  if(st.cropIdx===i)st.cropIdx=j;else if(st.cropIdx===j)st.cropIdx=i;renderPdfPreview(mode);}
+function pdfPrevRotate(mode,i){const st=pdfPrevState(mode);if(st.items[i])st.items[i].rot=(st.items[i].rot+90)%360;renderPdfPreview(mode);}
+function pdfPrevPick(mode,i){pdfPrevState(mode).cropIdx=i;if(mode==="PDF_CROP")renderPdfPreview(mode);}
+function pdfPrevCropReset(mode){pdfPrevState(mode).crop={x:0.08,y:0.08,w:0.84,h:0.84};renderPdfPreview(mode);}
+function pdfPrevSelected(mode,files){
+  const st=pdfPrevState(mode);
+  if(st.sig!==pdfPrevSig(files)||!st.items.length)return null;
+  return st.items.filter(i=>i.selected);
+}
+function pdfCropBoxFor(pageW,pageH,rot,crop){
+  const r=((rot%360)+360)%360;
+  const inv=(dx,dy)=>r===90?[dy,dx]:r===180?[1-dx,dy]:r===270?[1-dy,1-dx]:[dx,1-dy];
+  const a=inv(crop.x,crop.y),b=inv(crop.x+crop.w,crop.y+crop.h);
+  const x=Math.min(a[0],b[0])*pageW,y=Math.min(a[1],b[1])*pageH;
+  return{x,y,width:Math.abs(b[0]-a[0])*pageW,height:Math.abs(b[1]-a[1])*pageH};
+}
+async function pdfPrevCopyOrdered(lib,items,applyCrop){
+  const out=await lib.PDFDocument.create();const cache=new Map();
+  for(const it of items){
+    if(!cache.has(it.file))cache.set(it.file,await lib.PDFDocument.load(await it.file.arrayBuffer(),{ignoreEncryption:true}));
+    const src=cache.get(it.file);
+    const[copied]=await out.copyPages(src,[it.page-1]);out.addPage(copied);
+    const orig=copied.getRotation().angle||0,total=((orig+(it.rot||0))%360+360)%360;
+    if(applyCrop){
+      const size=copied.getSize();const box=pdfCropBoxFor(size.width,size.height,total,applyCrop);
+      copied.setCropBox(box.x,box.y,box.width,box.height);
+      copied.setMediaBox(box.x,box.y,box.width,box.height);
+    }
+    copied.setRotation(lib.degrees(total));
+  }
+  return out;
+}
 async function convertPdfMerge(){
   const files=[...queues.PDF_MERGE];
   if(files.length<2){statusEl.textContent="Merge ki kammanisam 2 PDF files Choose/Add cheyyi";return false;}
+  const selected=pdfPrevSelected("PDF_MERGE",files);
+  if(selected&&!selected.length)throw new Error("Preview lo kammanisam 1 page select cheyyi buddie."+NO_CHARGE_MSG);
   statusEl.textContent="Merging "+files.length+" PDFs ...";
-  const{PDFDocument}=await loadPdfLib(); // before charging
-  const out=await PDFDocument.create();
-  for(const file of files){
-    const src=await PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
-    const copied=await out.copyPages(src,src.getPageIndices());
-    copied.forEach(pg=>out.addPage(pg));
+  const lib=await loadPdfLib(); // before charging
+  let out;
+  if(selected){out=await pdfPrevCopyOrdered(lib,selected,null);}
+  else{
+    out=await lib.PDFDocument.create();
+    for(const file of files){
+      const src=await lib.PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
+      const copied=await out.copyPages(src,src.getPageIndices());
+      copied.forEach(pg=>out.addPage(pg));
+    }
   }
   const bytes=await out.save();
   await chargeOne("PDF_MERGE"); // 1 point per merge
@@ -1726,25 +2077,56 @@ async function convertPdfSplit(){
   const files=[...queues.PDF_SPLIT];
   if(!files.length){statusEl.textContent="Choose File first for PDF Split";return false;}
   const type=$("opt-pdfsplit-type").value;
-  const{PDFDocument}=type==="pdf"?await loadPdfLib():{};
-  for(const file of files){
-    statusEl.textContent="Splitting PDF: "+file.name+" ...";
-    const base=baseName(file.name);const outs=[];
-    if(type==="jpg"){
-      const pages=await renderPdfPagesJpeg(file,3,0.95);
-      pages.forEach((p,i)=>outs.push({blob:new Blob([p.jpeg],{type:"image/jpeg"}),name:base+"_page"+(i+1)+".jpg"}));
-    }else{
-      const src=await PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
-      for(let i=0;i<src.getPageCount();i++){
-        const one=await PDFDocument.create();
-        const[copied]=await one.copyPages(src,[i]);one.addPage(copied);
-        outs.push({blob:new Blob([await one.save()],{type:"application/pdf"}),name:base+"_page"+(i+1)+".pdf"});
+  const selected=pdfPrevSelected("PDF_SPLIT",files);
+  if(selected&&!selected.length)throw new Error("Preview lo kammanisam 1 page select cheyyi buddie."+NO_CHARGE_MSG);
+  const lib=type==="pdf"?await loadPdfLib():null;
+  // Build every output first (preview order), charge per source PDF after.
+  const outs=[];const chargeFiles=new Set();
+  if(selected){
+    let n=0;
+    for(const it of selected){
+      n++;statusEl.textContent="Splitting PDF page "+it.page+" ...";
+      const base=baseName(it.file.name);chargeFiles.add(it.file);
+      if(type==="jpg"){
+        const data=new Uint8Array(await it.file.arrayBuffer());
+        const pdf=await pdfjsLib.getDocument({data}).promise;
+        const page=await pdf.getPage(it.page);
+        const vp=page.getViewport({scale:3});
+        let c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+        const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,c.width,c.height);
+        await page.render({canvasContext:x,viewport:vp}).promise;
+        try{await pdf.destroy();}catch(e){}
+        if(it.rot){const r=document.createElement("canvas");
+          const swap=it.rot%180!==0;r.width=swap?c.height:c.width;r.height=swap?c.width:c.height;
+          const rx=r.getContext("2d");rx.fillStyle="white";rx.fillRect(0,0,r.width,r.height);
+          rx.translate(r.width/2,r.height/2);rx.rotate(it.rot*Math.PI/180);rx.drawImage(c,-c.width/2,-c.height/2);c=r;}
+        const blob=await new Promise(res=>c.toBlob(res,"image/jpeg",0.95));
+        outs.push({blob,name:base+"_page"+it.page+".jpg"});
+      }else{
+        const one=await pdfPrevCopyOrdered(lib,[it],null);
+        outs.push({blob:new Blob([await one.save()],{type:"application/pdf"}),name:base+"_page"+it.page+".pdf"});
       }
     }
-    await chargeOne("PDF_SPLIT"); // 1 point per PDF
-    for(const o of outs)await downloadBlob(o.blob,o.name);
-    queues.PDF_SPLIT=queues.PDF_SPLIT.filter(x=>x!==file);renderLists();
+  }else{
+    for(const file of files){
+      statusEl.textContent="Splitting PDF: "+file.name+" ...";
+      const base=baseName(file.name);chargeFiles.add(file);
+      if(type==="jpg"){
+        const pages=await renderPdfPagesJpeg(file,3,0.95);
+        pages.forEach((p,i)=>outs.push({blob:new Blob([p.jpeg],{type:"image/jpeg"}),name:base+"_page"+(i+1)+".jpg"}));
+      }else{
+        const src=await lib.PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
+        for(let i=0;i<src.getPageCount();i++){
+          const one=await lib.PDFDocument.create();
+          const[copied]=await one.copyPages(src,[i]);one.addPage(copied);
+          outs.push({blob:new Blob([await one.save()],{type:"application/pdf"}),name:base+"_page"+(i+1)+".pdf"});
+        }
+      }
+    }
   }
+  for(const f of chargeFiles)await chargeOne("PDF_SPLIT"); // 1 point per PDF
+  for(const o of outs)await downloadBlob(o.blob,o.name);
+  queues.PDF_SPLIT=[];renderLists();
   return true;
 }
 async function convertPdfPages(){
@@ -1753,27 +2135,68 @@ async function convertPdfPages(){
   const action=$("opt-pdfpages-action").value;
   const pagesText=$("opt-pdfpages-pages").value;
   const lib=await loadPdfLib(); // before charging: CDN fail = no charge
+  const st=pdfPrevState("PDF_PAGES");
+  const hasPreview=st.sig===pdfPrevSig(files)&&st.items.length>0;
   for(const file of files){
     statusEl.textContent="PDF pages update chestunna: "+file.name+" ...";
-    let src;
-    try{src=await lib.PDFDocument.load(await file.arrayBuffer());}
-    catch(e){throw new Error(file.name+": "+friendlyError(e));}
-    const total=src.getPageCount();
-    const pages=parsePageList(pagesText,total,action!=="delete");
-    if(action==="delete"&&pages.length>=total)
-      throw new Error("Anni pages delete cheyyalemu buddie. Kammanisam 1 page undali."+NO_CHARGE_MSG);
-    if(action==="delete"){
-      [...pages].sort((a,b)=>b-a).forEach(p=>src.removePage(p-1));
+    let out;
+    if(hasPreview){
+      const mine=st.items.filter(i=>i.file===file);
+      if(action==="delete"){
+        const keep=mine.filter(i=>!i.selected);
+        if(!keep.length)throw new Error("Anni pages delete cheyyalemu buddie. Kammanisam 1 page undali."+NO_CHARGE_MSG);
+        if(keep.length===mine.length)throw new Error("Preview lo delete cheyyalsina pages select cheyyi buddie."+NO_CHARGE_MSG);
+        out=await pdfPrevCopyOrdered(lib,keep,null);
+      }else{
+        const angle=action==="rotate180"?180:action==="rotate270"?270:90;
+        const anyRot=mine.some(i=>i.rot);
+        const items=mine.map(i=>({...i,rot:anyRot?i.rot:(i.selected?angle:0)}));
+        out=await pdfPrevCopyOrdered(lib,items,null);
+      }
     }else{
-      const angle=action==="rotate180"?180:action==="rotate270"?270:90;
-      pages.forEach(p=>{const pg=src.getPage(p-1);
-        pg.setRotation(lib.degrees(((pg.getRotation().angle||0)+angle)%360));});
+      let src;
+      try{src=await lib.PDFDocument.load(await file.arrayBuffer());}
+      catch(e){throw new Error(file.name+": "+friendlyError(e));}
+      const total=src.getPageCount();
+      const pages=parsePageList(pagesText,total,action!=="delete");
+      if(action==="delete"&&pages.length>=total)
+        throw new Error("Anni pages delete cheyyalemu buddie. Kammanisam 1 page undali."+NO_CHARGE_MSG);
+      if(action==="delete"){
+        [...pages].sort((a,b)=>b-a).forEach(p=>src.removePage(p-1));
+      }else{
+        const angle=action==="rotate180"?180:action==="rotate270"?270:90;
+        pages.forEach(p=>{const pg=src.getPage(p-1);
+          pg.setRotation(lib.degrees(((pg.getRotation().angle||0)+angle)%360));});
+      }
+      out=src;
     }
-    const bytes=await src.save(); // output ready before charging
+    const bytes=await out.save(); // output ready before charging
     await chargeOne("PDF_PAGES"); // 1 point / PDF
     await downloadBlob(new Blob([bytes],{type:"application/pdf"}),
       baseName(file.name)+(action==="delete"?"_pages-deleted.pdf":"_rotated.pdf"));
     queues.PDF_PAGES=queues.PDF_PAGES.filter(x=>x!==file);renderLists();
+  }
+  return true;
+}
+async function convertPdfCrop(){
+  const files=[...queues.PDF_CROP];
+  if(!files.length){statusEl.textContent="Choose File first for PDF Crop";return false;}
+  const lib=await loadPdfLib(); // before charging
+  const st=pdfPrevState("PDF_CROP");
+  const selected=pdfPrevSelected("PDF_CROP",files);
+  if(selected&&!selected.length)throw new Error("Preview lo kammanisam 1 page select cheyyi buddie."+NO_CHARGE_MSG);
+  for(const file of files){
+    statusEl.textContent="PDF crop chestunna: "+file.name+" ...";
+    let items=selected?selected.filter(i=>i.file===file):null;
+    if(!items||!items.length){
+      const src=await lib.PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
+      items=src.getPageIndices().map(i=>({file,page:i+1,selected:true,rot:0}));
+    }
+    const out=await pdfPrevCopyOrdered(lib,items,st.crop);
+    const bytes=await out.save(); // output ready before charging
+    await chargeOne("PDF_CROP"); // 1 point / PDF
+    await downloadBlob(new Blob([bytes],{type:"application/pdf"}),baseName(file.name)+"_cropped.pdf");
+    queues.PDF_CROP=queues.PDF_CROP.filter(x=>x!==file);renderLists();
   }
   return true;
 }
@@ -1807,17 +2230,721 @@ async function convertImgFormat(){
   return true;
 }
 async function ocrCanvasText(Tesseract,canvas,label){
-  return ocrBestText(Tesseract,canvas,label);
+  return ocrBestText(Tesseract,canvas,label,ocrSelectedLangs("opt-ocreditor-lang"));
+}
+// ---- PDF OCR Editor: uploaded document preview + edit anything ----
+// Preview lone: text add/edit/move/resize, image add/move/resize,
+// white cover (old text/image hide), pen draw, undo, delete.
+// Convert OCR tarvata edited pages PDF / JPEG / Word download avuthayi.
+const ocrEdit={sig:"",file:null,pages:[],idx:0,sel:-1,selLine:-1,tool:"edittext",token:0,loading:false,ocrDone:false,locked:false};
+function ocrEditPage(){return ocrEdit.pages[ocrEdit.idx]||null;}
+function ocrEditSig(f){return f?f.name+"|"+f.size+"|"+(f.lastModified||0):"";}
+function syncOcrEditPreview(){
+  const wrap=$("ocredit-wrap");if(!wrap)return;
+  if(ocrEdit.locked)return;
+  const files=queues.OCR_EDITOR||[];
+  if(!files.length){
+    if(ocrEdit.pages.length){renderOcrEdit();return;} // OCR ayyaka edit/download kosam preview untundi
+    ocrEdit.sig="";ocrEdit.file=null;wrap.innerHTML="";return;
+  }
+  const file=files[0],sig=ocrEditSig(file);
+  if(ocrEdit.sig===sig&&ocrEdit.pages.length){renderOcrEdit();return;}
+  ocrEdit.sig=sig;ocrEdit.file=file;ocrEdit.pages=[];ocrEdit.idx=0;ocrEdit.sel=-1;ocrEdit.selLine=-1;ocrEdit.tool="edittext";ocrEdit.ocrDone=false;ocrEdit.loading=true;
+  const token=++ocrEdit.token;
+  wrap.innerHTML='<div style="font-weight:bold;margin:8px 2px">📄 Document Preview loading...</div>';
+  (async()=>{
+    const pages=[];
+    if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){
+      const data=await file.arrayBuffer();
+      const pdf=await pdfjsLib.getDocument({data}).promise;
+      for(let i=1;i<=Math.min(pdf.numPages,60);i++){
+        const page=await pdf.getPage(i);
+        const baseVp=page.getViewport({scale:1});
+        const scale=Math.min(2.2,3400/baseVp.width,4800/baseVp.height);
+        const vp=page.getViewport({scale});
+        const base=document.createElement("canvas");
+        base.width=Math.round(vp.width);base.height=Math.round(vp.height);
+        const bx=base.getContext("2d");bx.fillStyle="white";bx.fillRect(0,0,base.width,base.height);
+        await page.render({canvasContext:bx,viewport:vp}).promise;
+        let lines=[];
+        try{const tc=await page.getTextContent();
+          const fontMap={};
+          for(const fn of [...new Set((tc.items||[]).map(it=>it.fontName).filter(Boolean))]){
+            try{const f=(page.commonObjs&&page.commonObjs.has(fn)&&page.commonObjs.get(fn))||(page.objs&&page.objs.has(fn)&&page.objs.get(fn));
+              if(f)fontMap[fn]={name:f.name||"",loadedName:f.loadedName||"",fallbackName:f.fallbackName||"",bold:!!f.bold,italic:!!f.italic,black:!!f.black};
+            }catch(e){}
+          }
+          lines=ocrEditGroupTextItems(tc.items||[],tc.styles||{},vp.transform,scale,base.width,base.height,fontMap);
+          lines.forEach(ln=>ocrEditSampleLineColours(base,ln));
+        }catch(e){lines=[];}
+        pages.push({base,objects:[],undo:[],lines});
+      }
+      if(pdf.destroy)await pdf.destroy();
+    }else{
+      const loaded=await loadImageFile(file);
+      try{pages.push({base:imageToCanvas(loaded,2400),objects:[],undo:[],lines:[]});}
+      finally{URL.revokeObjectURL(loaded.url);}
+    }
+    if(ocrEdit.token!==token)return;
+    ocrEdit.pages=pages;ocrEdit.loading=false;renderOcrEdit();
+  })().catch(e=>{
+    if(ocrEdit.token!==token)return;
+    ocrEdit.loading=false;ocrEdit.sig="";
+    wrap.innerHTML='<div style="font-size:13px;margin:6px">Preview load avvaledu buddie — file password/corrupt check cheyyi. Convert try cheyachu.</div>';
+  });
+}
+
+// ---- Original PDF text edit: line detect + same font/style redraw ----
+// Text unna PDF lo prathi line ni click chesi edit cheyachu. Original
+// font family (serif/sans/mono), bold/italic, size, colour, position
+// preserve chestundi. Scanned PDF/image lo text layer ledu kabatti
+// original font tho direct edit avvadu (OCR + Add Text use cheyyali).
+
+// Any language/script: text lo unna script batti correct font stack +
+// direction (Urdu/Arabic/Hebrew RTL). Device lo unna system fonts eh
+// vaduthundi, anduke font shape device batti chinna difference undachu.
+const OCR_SCRIPT_FONTS=[
+ [/[\u0900-\u097F]/,"'Nirmala UI','Mangal','Noto Sans Devanagari'"],
+ [/[\u0980-\u09FF]/,"'Nirmala UI','Vrinda','Noto Sans Bengali'"],
+ [/[\u0A00-\u0A7F]/,"'Raavi','Noto Sans Gurmukhi'"],
+ [/[\u0A80-\u0AFF]/,"'Shruti','Noto Sans Gujarati'"],
+ [/[\u0B00-\u0B7F]/,"'Kalinga','Noto Sans Oriya'"],
+ [/[\u0B80-\u0BFF]/,"'Latha','Noto Sans Tamil'"],
+ [/[\u0C00-\u0C7F]/,"'Gautami','Noto Sans Telugu'"],
+ [/[\u0C80-\u0CFF]/,"'Tunga','Noto Sans Kannada'"],
+ [/[\u0D00-\u0D7F]/,"'Kartika','Noto Sans Malayalam'"],
+ [/[\u0D80-\u0DFF]/,"'Iskoola Pota','Noto Sans Sinhala'"],
+ [/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/,"'Segoe UI','Noto Naskh Arabic','Noto Sans Arabic'"],
+ [/[\u0590-\u05FF]/,"'Segoe UI','Noto Sans Hebrew'"],
+ [/[\u0400-\u04FF]/,"'Segoe UI','Noto Sans'"],
+ [/[\u0370-\u03FF]/,"'Segoe UI','Noto Sans'"],
+ [/[\u4E00-\u9FFF\u3400-\u4DBF]/,"'Microsoft YaHei','PingFang SC','Noto Sans CJK SC'"],
+ [/[\u3040-\u30FF]/,"'Yu Gothic','Hiragino Sans','Noto Sans CJK JP'"],
+ [/[\uAC00-\uD7AF]/,"'Malgun Gothic','Apple SD Gothic Neo','Noto Sans CJK KR'"],
+ [/[\u0E00-\u0E7F]/,"'Leelawadee UI','Noto Sans Thai'"],
+ [/[\u0E80-\u0EFF]/,"'Leelawadee UI','Noto Sans Lao'"],
+ [/[\u1780-\u17FF]/,"'Leelawadee UI','Noto Sans Khmer'"],
+ [/[\u1000-\u109F]/,"'Myanmar Text','Noto Sans Myanmar'"],
+ [/[\u0530-\u058F]/,"'Sylfaen','Noto Sans Armenian'"],
+ [/[\u10A0-\u10FF]/,"'Sylfaen','Noto Sans Georgian'"],
+ [/[\u1200-\u137F]/,"'Ebrima','Noto Sans Ethiopic'"]];
+function ocrScriptFont(text,base){
+  const s=String(text||"");
+  for(const[re,fonts]of OCR_SCRIPT_FONTS)
+    if(re.test(s))return fonts+","+(base||"Arial,Helvetica,sans-serif");
+  return base||"Arial,Helvetica,sans-serif";
+}
+function ocrTextDir(text){
+  const s=String(text||"");
+  const rtl=(s.match(/[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g)||[]).length;
+  const ltr=(s.match(/[A-Za-z\u0900-\u0DFF\u4E00-\u9FFF]/g)||[]).length;
+  return rtl>ltr?"rtl":"ltr";
+}
+function ocrNoSpaceJoin(a,b){
+  // CJK/Thai lanti scripts ki words madhya space veyyadu; combining
+  // marks (matra) mundu kuda space veyyadu.
+  return /[\u4E00-\u9FFF\u3040-\u30FF\u0E00-\u0E7F\u0E80-\u0EFF\u1780-\u17FF]$/.test(a)||
+         /^[\u4E00-\u9FFF\u3040-\u30FF\u0E00-\u0E7F\u0E80-\u0EFF\u1780-\u17FF\p{M}]/u.test(b);
+}
+function ocrEditCleanFontName(raw){
+  return String(raw||"").replace(/^[A-Z]{6}\+/,"").trim();
+}
+function ocrEditFontStack(text,family,generic){
+  const script=ocrScriptFont(text,"");
+  const parts=[];
+  if(family)parts.push("'"+String(family).replace(/'/g,"")+"'");
+  if(script&&script!=="Arial,Helvetica,sans-serif")parts.push(script);
+  parts.push(generic||"Arial,Helvetica,sans-serif");
+  return [...new Set(parts.join(",").split(","))].join(",");
+}
+function ocrEditFontStyle(fontName,style,info,text){
+  // PDF loni original font name/style auto-detect. Default ga size,
+  // weight (bold), italic, family emi marchamu; user marchithe matrame.
+  const rawName=ocrEditCleanFontName((info&&info.name)||"");
+  const genericName=String((style&&style.fontFamily)||"");
+  const probe=rawName+" "+String(fontName||"")+" "+genericName;
+  let weight=400;
+  if(/black|heavy/i.test(probe)||(info&&info.black))weight=900;
+  else if(/extra[-\s]?bold|ultra[-\s]?bold/i.test(probe))weight=800;
+  else if(/bold/i.test(probe)||(info&&info.bold))weight=700;
+  else if(/semi[-\s]?bold|demi[-\s]?bold/i.test(probe))weight=600;
+  else if(/medium/i.test(probe))weight=500;
+  else if(/light/i.test(probe))weight=300;
+  else if(/thin/i.test(probe))weight=100;
+  const italic=/italic|oblique/i.test(probe)||!!(info&&info.italic);
+  let family=rawName.split(/[-,]/)[0]
+    .replace(/(PS|MT|Std)$/i,"")
+    .replace(/(Bold|Italic|Oblique|Black|Heavy|Light|Thin|Medium|Regular)$/i,"")
+    .replace(/([a-z])([A-Z])/g,"$1 $2").replace(/\s+/g," ").trim();
+  const known={"Times New Roman":"Times New Roman","TimesNewRoman":"Times New Roman",
+    "Liberation Serif":"Liberation Serif","Liberation Sans":"Liberation Sans",
+    "Deja Vu Sans":"DejaVu Sans","Deja Vu Serif":"DejaVu Serif",
+    "Noto Sans":"Noto Sans","Noto Serif":"Noto Serif","Segoe UI":"Segoe UI",
+    "Book Antiqua":"Book Antiqua","Palatino Linotype":"Palatino Linotype"};
+  if(known[family])family=known[family];
+  family=family.replace(/^Deja Vu /,"DejaVu ").replace(/^Liberation (Sans|Serif) Condensed$/,"Liberation $1");
+  let generic="Arial,Helvetica,sans-serif";
+  const probeFamily=rawName+" "+String(fontName||"");
+  if(/courier|mono|consolas|menlo/i.test(probeFamily)||genericName==="monospace")generic="'Courier New',Courier,monospace";
+  else if(/times|georgia|garamond|serif|roman|book|palatino|cambria/i.test(probeFamily)||genericName==="serif")generic="'Times New Roman',Times,serif";
+  else if(/verdana/i.test(probe))generic="Verdana,Geneva,sans-serif";
+  else if(/tahoma/i.test(probe))generic="Tahoma,Geneva,sans-serif";
+  if(!family)family=genericName&&!/sans-serif|serif|monospace/i.test(genericName)?genericName:"";
+  return {fontName:rawName||ocrEditCleanFontName(fontName)||family||"Original Font",
+    family:family||"",font:ocrEditFontStack(text,family,generic),
+    weight,bold:weight>=700,italic};
+}
+function ocrEditFontFamily(fontName,style,text){
+  return ocrEditFontStyle(fontName,style,null,text).font;
+}
+function ocrEditGroupTextItems(items,styles,vpTransform,scale,W,H,fontMap){
+  const segs=[];
+  for(const it of items){
+    const str=String(it.str||"");if(!str.trim())continue;
+    const t=it.transform||[1,0,0,1,0,0];
+    // viewport transform x item transform (baseline origin, font height)
+    const a=vpTransform[0]*t[0]+vpTransform[2]*t[1],b=vpTransform[1]*t[0]+vpTransform[3]*t[1];
+    const c=vpTransform[0]*t[2]+vpTransform[2]*t[3],d=vpTransform[1]*t[2]+vpTransform[3]*t[3];
+    const e=vpTransform[0]*t[4]+vpTransform[2]*t[5]+vpTransform[4];
+    const f=vpTransform[1]*t[4]+vpTransform[3]*t[5]+vpTransform[5];
+    const fontH=Math.max(4,Math.hypot(c,d));
+    const w=Math.max(2,(it.width||0)*scale);
+    const style=styles[it.fontName]||{};
+    const fs=ocrEditFontStyle(it.fontName,style,(fontMap||{})[it.fontName],str);
+    segs.push({text:str,x:e,y:f-fontH*0.82,w,h:fontH*1.12,baseline:f,fontH,
+      sizePt:fontH/Math.max(0.01,scale||1),
+      font:fs.font,family:fs.family,fontName:fs.fontName,weight:fs.weight,
+      bold:fs.bold,italic:fs.italic});
+  }
+  segs.sort((p,q)=>(p.baseline-q.baseline)||(p.x-q.x));
+  const lines=[];
+  for(const sg of segs){
+    let ln=null;
+    for(let i=lines.length-1;i>=0;i--){const L=lines[i];
+      if(Math.abs(L.baseline-sg.baseline)<=Math.max(3,sg.fontH*0.4)&&
+         sg.x-(L.x+L.w)<=Math.max(14,sg.fontH*2.6)&&sg.x>=L.x-4&&
+         Math.abs(L.fontH-sg.fontH)<=Math.max(2,sg.fontH*0.25)&&L.fontName===sg.fontName&&L.weight===sg.weight&&L.italic===sg.italic){ln=L;break;}
+    }
+    if(!ln){
+      ln={id:lines.length,text:"",parts:[],x:sg.x,y:sg.y,w:0,h:sg.h,baseline:sg.baseline,
+        fontH:sg.fontH,sizePt:sg.sizePt,font:sg.font,family:sg.family,fontName:sg.fontName,
+        weight:sg.weight,bold:sg.bold,italic:sg.italic,
+        color:"#111111",bg:"#ffffff"};
+      lines.push(ln);
+    }
+    const gap=sg.x-(ln.x+ln.w);
+    ln.parts.push({text:sg.text,gap,x:sg.x,w:sg.w,fontH:sg.fontH});
+    ln.w=Math.max(ln.w,sg.x+sg.w-ln.x);
+    ln.y=Math.min(ln.y,sg.y);ln.h=Math.max(ln.h,sg.y+sg.h-ln.y);
+    ln.baseline=Math.max(ln.baseline,sg.baseline);
+  }
+  for(const L of lines){
+    const raw=L.parts.map(p=>p.text).join("");
+    const ordered=ocrTextDir(raw)==="rtl"?[...L.parts].reverse():L.parts;
+    L.text="";
+    ordered.forEach((p,i)=>{
+      const gap=i?(ocrTextDir(raw)==="rtl"?ordered[i-1].x-(p.x+p.w):p.gap):0;
+      if(i&&gap>p.fontH*0.28&&!/\s$/.test(L.text)&&!/^\s/.test(p.text)&&!ocrNoSpaceJoin(L.text,p.text))L.text+=" ";
+      L.text+=p.text;
+    });
+  }
+  return lines.filter(L=>L.text.trim()).map(L=>({
+    id:L.id,text:L.text.replace(/[ \t]+/g," ").trim(),dir:ocrTextDir(L.text),
+    x:L.x/W,y:L.y/H,w:Math.min(1-L.x/W,L.w/W),h:L.h/H,baseline:L.baseline/H,
+    size:L.fontH/H,sizePt:L.sizePt,font:L.font,family:L.family,fontName:L.fontName,
+    weight:L.weight,bold:L.bold,italic:L.italic,
+    color:L.color,bg:L.bg}));
+}
+function ocrEditSampleLineColours(base,ln){
+  try{
+    const W=base.width,H=base.height,x=base.getContext("2d");
+    const x0=Math.max(0,Math.floor(ln.x*W)-3),x1=Math.min(W,Math.ceil((ln.x+ln.w)*W)+3);
+    const y0=Math.max(0,Math.floor(ln.y*H)-2),y1=Math.min(H,Math.ceil((ln.y+ln.h)*H)+2);
+    if(x1<=x0||y1<=y0)return;
+    const d=x.getImageData(x0,y0,x1-x0,y1-y0).data;
+    const buckets=new Map();let ink=null,inkScore=-1;
+    for(let i=0;i<d.length;i+=16){
+      const r=d[i],g=d[i+1],b=d[i+2],lum=0.299*r+0.587*g+0.114*b;
+      const key=((r>>5)<<6)|((g>>5)<<3)|(b>>5);
+      const cur=buckets.get(key)||{n:0,r:0,g:0,b:0};
+      cur.n++;cur.r+=r;cur.g+=g;cur.b+=b;buckets.set(key,cur);
+      const sat=Math.max(r,g,b)-Math.min(r,g,b);
+      const score=(255-lum)+sat*1.4;
+      if(lum<205&&score>inkScore){inkScore=score;ink=[r,g,b];}
+    }
+    let bg=null,bn=-1;
+    for(const v of buckets.values())if(v.n>bn){bn=v.n;bg=v;}
+    const hex=v=>"#"+v.map(n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,"0")).join("");
+    if(bg)ln.bg=hex([bg.r/bg.n,bg.g/bg.n,bg.b/bg.n]);
+    if(ink)ln.color=hex(ink);
+  }catch(e){}
+}
+function ocrEditLineHit(p,x,y){
+  if(!p||!p.lines)return -1;
+  let best=-1,bestArea=1e9;
+  p.lines.forEach((L,i)=>{
+    const padX=0.006,padY=Math.max(0.004,L.h*0.25);
+    if(x>=L.x-padX&&x<=L.x+L.w+padX&&y>=L.y-padY&&y<=L.y+L.h+padY){
+      const area=L.w*L.h;if(area<bestArea){bestArea=area;best=i;}
+    }
+  });
+  return best;
+}
+function ocrEditSelectLine(i,focus){
+  const p=ocrEditPage();if(!p||i<0||!p.lines||!p.lines[i])return;
+  const L=p.lines[i];ocrEdit.selLine=i;
+  let oi=p.objects.findIndex(o=>o.type==="origtext"&&o.lineId===L.id);
+  if(oi<0){
+    ocrEditPushUndo();
+    p.objects.push({type:"origtext",lineId:L.id,x:L.x,y:L.y,w:L.w,h:L.h,
+      baseline:L.baseline,text:L.text,origText:L.text,dir:L.dir||ocrTextDir(L.text),size:L.size,
+      sizePt:L.sizePt,origSize:L.size,origSizePt:L.sizePt,
+      sizePerPt:L.sizePt?L.size/L.sizePt:L.size/12,
+      font:L.font,origFont:L.font,family:L.family,origFamily:L.family,
+      fontName:L.fontName,weight:L.weight,origWeight:L.weight,
+      bold:L.bold,origBold:L.bold,italic:L.italic,origItalic:L.italic,
+      color:L.color,origColor:L.color,bg:L.bg,source:L.source||"pdf",dirty:false,styleCustom:false});
+    oi=p.objects.length-1;
+  }
+  ocrEdit.sel=oi;ocrEdit.tool="edittext";renderOcrEdit();
+  if(focus!==false){const t=$("ocredit-text");if(t){t.focus();t.select();}}
+}
+function ocrEditResetLine(){
+  const o=ocrEditSelected(),p=ocrEditPage();
+  if(!o||o.type!=="origtext"||!p)return;
+  ocrEditPushUndo();
+  p.objects=p.objects.filter(x=>x!==o);ocrEdit.sel=-1;renderOcrEdit();
+}
+function ocrEditRefreshDirty(o){
+  if(!o||o.type!=="origtext")return;
+  o.styleCustom=o.font!==o.origFont||o.weight!==o.origWeight||o.italic!==o.origItalic||
+    Math.abs((o.sizePt||0)-(o.origSizePt||0))>0.001||o.color!==o.origColor;
+  o.dirty=o.text!==o.origText||o.styleCustom;
+}
+function ocrEditUpdateFont(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext")){
+  if(v==="__original__"&&o.type==="origtext"){
+    o.font=o.origFont;o.family=o.origFamily;o.weight=o.origWeight;o.bold=o.origBold;
+    o.italic=o.origItalic;o.size=o.origSize;o.sizePt=o.origSizePt;o.color=o.origColor;
+  }else{o.font=v;if(o.type==="origtext")o.family="";}
+  ocrEditRefreshDirty(o);renderOcrEdit();}}
+function ocrEditCloneObjects(objects){
+  return objects.map(o=>{const c={...o};if(o.points)c.points=o.points.map(p=>[...p]);return c;});
+}
+function ocrEditPushUndo(){
+  const p=ocrEditPage();if(!p)return;
+  p.undo.push(ocrEditCloneObjects(p.objects));if(p.undo.length>40)p.undo.shift();
+}
+function ocrEditUndo(){
+  const p=ocrEditPage();if(!p||!p.undo.length)return;
+  p.objects=p.undo.pop();ocrEdit.sel=-1;ocrEdit.selLine=-1;renderOcrEdit();
+}
+function ocrEditSetTool(tool){ocrEdit.tool=tool;renderOcrEdit();}
+function ocrEditSetPage(i){
+  if(i<0||i>=ocrEdit.pages.length)return;
+  ocrEdit.idx=i;ocrEdit.sel=-1;ocrEdit.selLine=-1;renderOcrEdit();
+}
+function ocrEditDelete(){
+  const p=ocrEditPage();if(!p||ocrEdit.sel<0)return;
+  ocrEditPushUndo();p.objects.splice(ocrEdit.sel,1);ocrEdit.sel=-1;renderOcrEdit();
+}
+function ocrEditAddText(){
+  const p=ocrEditPage();if(!p)return;
+  ocrEditPushUndo();
+  p.objects.push({type:"text",x:0.12,y:0.12,w:0.55,h:0.09,text:"Text ikkada type cheyyi",size:0.034,color:"#111111",bold:false});
+  ocrEdit.sel=p.objects.length-1;ocrEdit.tool="select";renderOcrEdit();
+  const t=$("ocredit-text");if(t){t.focus();t.select();}
+}
+function ocrEditAddImage(input){
+  const p=ocrEditPage(),file=input.files&&input.files[0];input.value="";
+  if(!p||!file)return;
+  loadImageFile(file).then(loaded=>{
+    const img=loaded.img,ar=loaded.width/Math.max(1,loaded.height);
+    const pageAr=p.base.width/p.base.height;
+    let w=0.42,h=w*pageAr/ar;if(h>0.6){h=0.6;w=h*ar/pageAr;}
+    ocrEditPushUndo();
+    p.objects.push({type:"image",x:(1-w)/2,y:(1-h)/2,w,h,img});
+    ocrEdit.sel=p.objects.length-1;ocrEdit.tool="select";renderOcrEdit();
+  }).catch(e=>{statusEl.textContent=e.message;});
+}
+function ocrEditSelected(){const p=ocrEditPage();return p&&ocrEdit.sel>=0?p.objects[ocrEdit.sel]:null;}
+function ocrEditUpdateText(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext")){o.text=v;ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditUpdateSize(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext")){o.size=Math.max(0.012,Math.min(0.09,(+v||34)/1000));ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditUpdateSizePt(v){const o=ocrEditSelected();if(o&&o.type==="origtext"){
+  const pt=Math.max(1,Math.min(300,+v||o.origSizePt||12));
+  o.sizePt=pt;o.size=(o.sizePerPt||o.origSize/Math.max(1,o.origSizePt||12))*pt;
+  ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditUpdateColor(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext"||o.type==="draw")){o.color=v;ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditUpdateBold(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext")){
+  o.bold=!!v;o.weight=o.bold?700:400;ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditUpdateItalic(v){const o=ocrEditSelected();if(o&&(o.type==="text"||o.type==="origtext")){
+  o.italic=!!v;ocrEditRefreshDirty(o);ocrEditDraw();}}
+function ocrEditWrapText(x,text,maxW){
+  const lines=[];
+  for(const para of String(text||"").split("\n")){
+    if(!para){lines.push("");continue;}
+    let line="";
+    for(const word of para.split(/\s+/)){
+      const trial=line?line+" "+word:word;
+      if(x.measureText(trial).width>maxW&&line){lines.push(line);line=word;}else line=trial;
+    }
+    if(line)lines.push(line);
+  }
+  return lines;
+}
+function ocrEditDrawObjects(x,page,W,H,showSel){
+  x.drawImage(page.base,0,0,W,H);
+  if(showSel&&ocrEdit.tool==="edittext"&&page.lines){
+    page.lines.forEach((L,i)=>{
+      x.strokeStyle=i===ocrEdit.selLine?"#d4af37":"rgba(30,110,255,0.55)";
+      x.lineWidth=i===ocrEdit.selLine?Math.max(2,H/450):Math.max(1,H/900);
+      x.setLineDash([6,4]);
+      x.strokeRect(L.x*W-2,L.y*H-1,L.w*W+4,L.h*H+2);x.setLineDash([]);
+    });
+  }
+  page.objects.forEach((o,i)=>{
+    const ox=o.x*W,oy=o.y*H,ow=o.w*W,oh=o.h*H;
+    if(o.type==="cover"){x.fillStyle="#ffffff";x.fillRect(ox,oy,ow,oh);}
+    else if(o.type==="image"&&o.img){x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";x.drawImage(o.img,ox,oy,ow,oh);}
+    else if(o.type==="draw"&&o.points&&o.points.length){
+      x.strokeStyle=o.color||"#111111";x.lineWidth=Math.max(1,(o.lineWidth||0.004)*H);
+      x.lineCap="round";x.lineJoin="round";x.beginPath();
+      o.points.forEach((pt,j)=>{const px=pt[0]*W,py=pt[1]*H;if(j)x.lineTo(px,py);else x.moveTo(px,py);});
+      if(o.points.length===1)x.lineTo(o.points[0][0]*W+0.1,o.points[0][1]*H+0.1);
+      x.stroke();
+    }else if(o.type==="origtext"&&o.dirty){
+      // Text/style user marchithe matrame cover + redraw. Default ga
+      // original PDF text alage untundi, emi change avvadu.
+      const padX=Math.max(2,W*(o.source==="ocr"?0.004:0.002)),padY=Math.max(1,H*(o.source==="ocr"?0.004:0.0015));
+      x.fillStyle=o.bg||"#ffffff";
+      x.fillRect(ox-padX,oy-padY,ow+padX*2,oh+padY*2);
+      if(String(o.text||"").trim()){
+        const fs=Math.max(6,(o.size||0.02)*H);
+        x.fillStyle=o.color||"#111111";
+        x.font=(o.italic?"italic ":"")+(o.weight||(o.bold?700:400))+" "+fs+"px "+ocrScriptFont(o.text,o.font);
+        x.textBaseline="alphabetic";
+        const rtl=ocrTextDir(o.text)==="rtl";
+        x.save();x.translate(rtl?ox+ow:ox,(o.baseline||(o.y+o.h*0.82))*H);
+        x.direction=rtl?"rtl":"ltr";x.textAlign=rtl?"right":"left";
+        x.fillText(o.text,0,0);x.restore();x.textAlign="left";x.direction="ltr";
+      }
+    }else if(o.type==="text"){
+      const fs=Math.max(8,(o.size||0.034)*H);
+      x.fillStyle=o.color||"#111111";
+      x.font=(o.italic?"italic ":"")+(o.weight||(o.bold?700:400))+" "+fs+"px "+ocrScriptFont(o.text,o.font);x.textBaseline="top";x.direction=ocrTextDir(o.text);
+      ocrEditWrapText(x,o.text,Math.max(20,ow)).forEach((ln,j)=>x.fillText(ln,ox,oy+j*fs*1.25));
+    }
+    if(showSel&&i===ocrEdit.sel){
+      x.strokeStyle="#d4af37";x.lineWidth=Math.max(2,H/500);x.setLineDash([8,5]);
+      x.strokeRect(ox,oy,ow,oh);x.setLineDash([]);
+      x.fillStyle="#d4af37";x.beginPath();
+      x.arc(ox+ow,oy+oh,Math.max(9,H/90),0,Math.PI*2);x.fill();
+      x.strokeStyle="#000";x.lineWidth=2;x.stroke();
+    }
+  });
+}
+function ocrEditComposite(page){
+  const c=document.createElement("canvas");c.width=page.base.width;c.height=page.base.height;
+  ocrEditDrawObjects(c.getContext("2d"),page,c.width,c.height,false);
+  return c;
+}
+function ocrEditDraw(){
+  const c=$("ocredit-canvas"),p=ocrEditPage();if(!c||!p)return;
+  if(c.width!==p.base.width){c.width=p.base.width;c.height=p.base.height;}
+  ocrEditDrawObjects(c.getContext("2d"),p,c.width,c.height,true);
+}
+
+// ---- Scanned PDF / image original text edit (OCR word boxes) ----
+// Text layer leni pages ki OCR word/line boxes detect chesi, PDF text
+// lines laga ne click-edit avuthayi. Size/colour/position original nunchi,
+// bold ink-density nunchi estimate; font closest matching (scan lo exact
+// font file undadu). Language paina OCR Language selector nunchi.
+function ocrEditScanCanvas(src){
+  const longSide=Math.max(src.width,src.height);
+  const scale=Math.max(0.2,Math.min(2.5,3000/longSide));
+  const w=Math.max(1,Math.round(src.width*scale)),h=Math.max(1,Math.round(src.height*scale));
+  const c=document.createElement("canvas");c.width=w;c.height=h;
+  const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,w,h);
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+  x.drawImage(src,0,0,w,h);
+  try{
+    const img=x.getImageData(0,0,w,h),d=img.data,hist=new Uint32Array(256);
+    const gray=new Float32Array(w*h);
+    for(let i=0,p=0;i<d.length;i+=4,p++){const g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];gray[p]=g;hist[Math.max(0,Math.min(255,Math.round(g)))]++;}
+    const pct=q=>{let need=w*h*q,acc=0;for(let v=0;v<256;v++){acc+=hist[v];if(acc>=need)return v;}return 255;};
+    const lo=pct(0.01),hi=Math.max(lo+10,pct(0.99)),gain=255/(hi-lo);
+    for(let p=0,i=0;p<gray.length;p++,i+=4){const v=Math.max(0,Math.min(255,(gray[p]-lo)*gain));d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}
+    x.putImageData(img,0,0);
+  }catch(e){}
+  return {canvas:c,scale};
+}
+function ocrEditUnrotateBox(b,deg,W,H){
+  // b: bbox in rotated-base pixel coords; returns bbox in original coords.
+  const pts=[[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1]].map(([x,y])=>{
+    if(deg===90)return[y,H-x];
+    if(deg===180)return[W-x,H-y];
+    if(deg===270)return[W-y,x];
+    return[x,y];
+  });
+  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  return{x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)};
+}
+function ocrEditWordsToLines(data,deg,scale,W,H){
+  const alnum=t=>(String(t||"").match(/[\p{L}\p{N}\p{M}]/gu)||[]).length;
+  let rawLines=[];
+  if(data&&data.lines&&data.lines.some(l=>(l.words||[]).length))
+    rawLines=data.lines.map(l=>(l.words||[]).filter(w=>w&&w.bbox));
+  else if(data&&data.words&&data.words.length){
+    const words=data.words.filter(w=>w&&w.bbox).slice()
+      .sort((a,b)=>((a.bbox.y0+a.bbox.y1)-(b.bbox.y0+b.bbox.y1))||(a.bbox.x0-b.bbox.x0));
+    for(const w of words){
+      const cy=(w.bbox.y0+w.bbox.y1)/2,hh=Math.max(1,w.bbox.y1-w.bbox.y0);
+      let ln=rawLines.find(l=>{const b=l._b;return Math.abs((b.y0+b.y1)/2-cy)<=Math.max(hh,b.y1-b.y0)*0.55;});
+      if(!ln){ln=[];ln._b={...w.bbox};rawLines.push(ln);}
+      ln.push(w);
+      ln._b.x0=Math.min(ln._b.x0,w.bbox.x0);ln._b.y0=Math.min(ln._b.y0,w.bbox.y0);
+      ln._b.x1=Math.max(ln._b.x1,w.bbox.x1);ln._b.y1=Math.max(ln._b.y1,w.bbox.y1);
+    }
+  }
+  const lines=[];
+  for(const ws0 of rawLines){
+    const ws=ws0.filter(w=>alnum(w.text)>0&&(w.confidence===undefined||w.confidence>=30))
+      .sort((a,b)=>a.bbox.x0-b.bbox.x0);
+    if(!ws.length)continue;
+    let text="";
+    ws.forEach((w,i)=>{const t=String(w.text).trim();
+      if(i&&!/^\s/.test(t)&&!/\s$/.test(text)&&!ocrNoSpaceJoin(text,t))text+=" ";
+      text+=t;});
+    text=text.replace(/[ \t]+/g," ").trim();
+    if(!text||alnum(text)===0)continue;
+    const rb={x0:Math.min(...ws.map(w=>w.bbox.x0))/scale,y0:Math.min(...ws.map(w=>w.bbox.y0))/scale,
+      x1:Math.max(...ws.map(w=>w.bbox.x1))/scale,y1:Math.max(...ws.map(w=>w.bbox.y1))/scale};
+    const b=ocrEditUnrotateBox(rb,deg,W,H);
+    const x0=Math.max(0,b.x0),y0=Math.max(0,b.y0),x1=Math.min(W,b.x1),y1=Math.min(H,b.y1);
+    if(x1-x0<4||y1-y0<4)continue;
+    const hPx=y1-y0,fontH=hPx*1.08;
+    const pagePtH=W>H?595.28:841.89;
+    lines.push({id:lines.length,text,dir:ocrTextDir(text),source:"ocr",
+      x:x0/W,y:y0/H,w:(x1-x0)/W,h:hPx/H,baseline:(y0+hPx*0.86)/H,
+      size:fontH/H,sizePt:fontH/H*pagePtH,
+      font:"Arial,Helvetica,sans-serif",family:"Arial (scan approx)",
+      fontName:"Scanned text (OCR)",weight:400,bold:false,italic:false,
+      color:"#111111",bg:"#ffffff",
+      conf:Math.round(ws.reduce((s,w)=>s+(w.confidence||0),0)/ws.length)});
+  }
+  lines.sort((a,b)=>(a.baseline-b.baseline)||(a.x-b.x));
+  lines.forEach((L,i)=>L.id=i);
+  return lines;
+}
+function ocrEditEstimateScanStyle(base,ln){
+  ocrEditSampleLineColours(base,ln);
+  try{
+    const W=base.width,H=base.height,x=base.getContext("2d");
+    const x0=Math.max(0,Math.floor(ln.x*W)),x1=Math.min(W,Math.ceil((ln.x+ln.w)*W));
+    const y0=Math.max(0,Math.floor(ln.y*H)),y1=Math.min(H,Math.ceil((ln.y+ln.h)*H));
+    if(x1<=x0||y1<=y0)return;
+    const d=x.getImageData(x0,y0,x1-x0,y1-y0).data;
+    const bg=parseInt((ln.bg||"#ffffff").slice(1),16);
+    const br=(bg>>16)&255,bgc=(bg>>8)&255,bb=bg&255;
+    let ink=0,total=0;
+    for(let i=0;i<d.length;i+=4){total++;
+      if(Math.abs(d[i]-br)+Math.abs(d[i+1]-bgc)+Math.abs(d[i+2]-bb)>90)ink++;}
+    const density=total?ink/total:0;
+    ln.bold=density>0.30;ln.weight=ln.bold?700:400;ln.inkDensity=+density.toFixed(3);
+  }catch(e){}
+}
+async function ocrEditScanText(){
+  const p=ocrEditPage();if(!p||ocrEdit.scanning)return;
+  ocrEdit.scanning=true;renderOcrEdit();
+  try{
+    statusEl.textContent="OCR library loading... (first time internet kavali)";
+    const Tesseract=await loadTesseract();
+    const langs=ocrSelectedLangs("opt-ocreditor-lang");
+    const worker=await getOcrWorker(Tesseract,langs);
+    let best=null;
+    for(const deg of[0,90,270,180]){
+      const rotated=ocrRotateCanvas(p.base,deg);
+      const{canvas,scale}=ocrEditScanCanvas(rotated);
+      ocrProgressLabel="scan text edit"+(deg?" rotate "+deg:"");
+      let data;
+      if(worker){
+        await worker.setParameters({tessedit_pageseg_mode:"4",preserve_interword_spaces:"1",user_defined_dpi:"300"});
+        data=(await worker.recognize(canvas.toDataURL("image/jpeg",0.92))).data||{};
+      }else{
+        data=(await Tesseract.recognize(canvas.toDataURL("image/jpeg",0.92),langs,
+          {tessedit_pageseg_mode:"4",preserve_interword_spaces:"1",user_defined_dpi:"300"})).data||{};
+      }
+      const clean=ocrCleanResult(data,false);
+      const lines=ocrEditWordsToLines(data,deg,scale,p.base.width,p.base.height);
+      if(!best||clean.score>best.clean.score)best={clean,lines,deg};
+      if(deg===0&&clean.kept>=8&&clean.meanConf>=75&&lines.length>=2)break;
+      if(best.lines.length&&best.clean.meanConf>=82)break;
+    }
+    if(!best||!best.lines.length){
+      statusEl.textContent="Scan lo text lines kanipinchaledu buddie — OCR Language correct ga select chesi, clear straight image tho malli try cheyyi. Points deduct avvaledu.";
+      return;
+    }
+    best.lines.forEach(ln=>ocrEditEstimateScanStyle(p.base,ln));
+    ocrEditPushUndo();
+    p.objects=p.objects.filter(o=>o.type!=="origtext");
+    p.lines=best.lines;p.ocrLines=true;ocrEdit.sel=-1;ocrEdit.selLine=-1;ocrEdit.tool="edittext";
+    statusEl.textContent="✅ Scan text "+best.lines.length+" line(s) detect ayyayi buddie — blue box line click chesi original style tho edit cheyyi. Ee scan ki points levu; Convert OCR ki 1 point.";
+  }catch(e){
+    statusEl.textContent=(e&&e.message)||"Scan text edit avvaledu buddie. Internet / language check cheyyi. Points deduct avvaledu.";
+  }finally{ocrEdit.scanning=false;renderOcrEdit();}
+}
+
+function renderOcrEdit(){
+  const wrap=$("ocredit-wrap");if(!wrap||!ocrEdit.pages.length)return;
+  const p=ocrEditPage(),sel=ocrEditSelected();
+  const btn=(label,fn,active)=>`<button type="button" class="choose" style="padding:6px 10px;font-size:13px;${active?"outline:3px solid #d4af37;":""}" onclick="${fn}">${label}</button>`;
+  let html='<div style="font-weight:bold;margin:8px 2px 4px">📄 Document Preview — andulo edit cheyyi</div>'+
+   '<div style="font-size:13px;margin:2px">'+esc(ocrEdit.file?ocrEdit.file.name:"")+" • Page "+(ocrEdit.idx+1)+" / "+ocrEdit.pages.length+
+   (ocrEdit.ocrDone?" • OCR ayindi, edit chesi PDF/JPEG/Word download cheyyi":" • Edit chesi Convert OCR cheyyi")+"</div>"+
+   '<div>'+btn("✏️ Edit Original Text","ocrEditSetTool('edittext')",ocrEdit.tool==="edittext")+
+   ((!p.lines||!p.lines.length||p.ocrLines)?btn(ocrEdit.scanning?"🔍 Scanning...":"🔍 Scan Text Edit (OCR)","ocrEditScanText()",!!(p.lines&&p.lines.length)):"")+
+   btn("👆 Select / Move","ocrEditSetTool('select')",ocrEdit.tool==="select")+
+   btn("✏️ Add Text","ocrEditAddText()")+
+   btn("⬜ White Cover","ocrEditSetTool('cover')",ocrEdit.tool==="cover")+
+   btn("🖊 Draw","ocrEditSetTool('draw')",ocrEdit.tool==="draw")+
+   `<label class="choose" style="display:inline-block;padding:6px 10px;font-size:13px;cursor:pointer">🖼 Add Image<input type="file" accept="image/*" style="display:none" onchange="ocrEditAddImage(this)"></label>`+
+   btn("↩ Undo","ocrEditUndo()")+btn("🗑 Delete","ocrEditDelete()")+"</div>"+
+   '<div style="font-size:12px;margin:4px">'+((p.lines&&p.lines.length&&p.ocrLines)?
+     "🔍 Scanned / image text OCR tho detect chesanu buddie — blue box line click chesi kindha edit cheyyi. Size/colour/position/bold original nunchi estimate, font closest matching (scan lo exact font file undadu). Language marchithe paina OCR Language select chesi malli Scan cheyyi.":
+     (p.lines&&p.lines.length)?
+     "✏️ Edit Original Text: PDF loni text line click cheyyi, kindha edit cheyyi — original font/style/size/colour/position alage untundi. Blue box lu edit cheyagala lines.":
+     "🔍 Ee file scanned PDF / image buddie — paina OCR Language select chesi 'Scan Text Edit (OCR)' click cheyyi. Text lines blue box latho vastayi, line click chesi original style tho edit cheyachu.")+
+     ' Select tool: add chesina text/image/cover drag move, gold corner size. White Cover: old text hide. Draw: preview meeda rayi.</div>';
+  if(ocrEdit.pages.length>1){
+    html+='<div>'+btn("◀ Prev","ocrEditSetPage("+(ocrEdit.idx-1)+")")+
+      ocrEdit.pages.map((_,i)=>btn(String(i+1),"ocrEditSetPage("+i+")",i===ocrEdit.idx)).join("")+
+      btn("Next ▶","ocrEditSetPage("+(ocrEdit.idx+1)+")")+"</div>";
+  }
+  html+='<canvas id="ocredit-canvas" style="width:100%;max-width:560px;display:block;margin:8px auto;background:#fff;border:1px solid #888;border-radius:8px;touch-action:none;cursor:crosshair"></canvas>';
+  if(sel&&(sel.type==="text"||sel.type==="origtext")){
+    const isOrig=sel.type==="origtext";
+    const styleLabel=(sel.weight>=900?"Black":sel.weight>=800?"Extra Bold":sel.weight>=700?"Bold":
+      sel.weight>=600?"Semi Bold":sel.weight>=500?"Medium":sel.weight<=300&&sel.weight?"Light":"Regular")+
+      (sel.italic?", Italic":"");
+    html+='<div style="font-weight:bold;margin:6px 2px">'+(isOrig?(sel.source==="ocr"?"Scanned Text Edit — OCR line, style original lage":"Original Text Edit — font/style original lage"):"Selected Text Edit")+'</div>'+
+     (isOrig?'<div style="font-size:13px;margin:2px;background:rgba(212,175,55,.16);border:1px solid #d4af37;border-radius:8px;padding:6px">'+(sel.source==="ocr"?"🔍 OCR detected scanned text: <b>Font: closest matching":"✅ Auto-detected original: <b>Font: "+esc(sel.fontName||sel.family||"Original"))+
+       '</b> • <b>Size: '+esc((+(sel.origSizePt||sel.sizePt||0)).toFixed(1))+' pt</b> • <b>'+esc(styleLabel)+'</b><br>Default ga emi change avvadu buddie. Kavali ante matrame kindha marchi.</div>':"")+
+     `<textarea id="ocredit-text" dir="auto" rows="3" oninput="ocrEditUpdateText(this.value)" style="width:92%;margin:4px;font-size:15px;border-radius:10px;border:1px solid #aaa">${esc(sel.text)}</textarea>`+
+     `<div>`+(isOrig?
+       `<label style="font-size:13px;font-weight:bold">Size (pt) <input type="number" min="1" max="300" step="0.1" value="${(+(sel.sizePt||sel.origSizePt||12)).toFixed(1)}" onchange="ocrEditUpdateSizePt(this.value)" style="width:72px"></label>`:
+       `<label style="font-size:13px;font-weight:bold">Size <input type="range" min="14" max="80" value="${Math.round((sel.size||0.034)*1000)}" oninput="ocrEditUpdateSize(this.value)"></label>`)+
+     `<label style="font-size:13px;font-weight:bold"> Colour <input type="color" value="${esc(sel.color||"#111111")}" oninput="ocrEditUpdateColor(this.value)"></label>`+
+     `<label style="font-size:13px;font-weight:bold"> <input type="checkbox" ${sel.bold?"checked":""} onchange="ocrEditUpdateBold(this.checked)"> Bold</label>`+
+     `<label style="font-size:13px;font-weight:bold"> <input type="checkbox" ${sel.italic?"checked":""} onchange="ocrEditUpdateItalic(this.checked)"> Italic</label>`+
+     `<label style="font-size:13px;font-weight:bold"> Font <select onchange="ocrEditUpdateFont(this.value)">`+
+     (isOrig?[["__original__","Original — "+(sel.fontName||sel.family||"Auto")+" (no change)"]]:[]).concat(
+      [["Arial,Helvetica,sans-serif","Arial / Helvetica"],["'Times New Roman',Times,serif","Times / Serif"],["'Courier New',Courier,monospace","Courier / Mono"],["Georgia,serif","Georgia"],["Verdana,Geneva,sans-serif","Verdana"]])
+      .map(([v,l])=>`<option value="${esc(v)}" ${((isOrig&&!sel.styleCustom&&v==="__original__")||(sel.font===v&&v!=="__original__"&&(sel.styleCustom||!isOrig)))?"selected":""}>${esc(l)}</option>`).join("")+
+     `</select></label>`+(isOrig?btn("↩ Original Reset","ocrEditResetLine()"):"")+"</div>"+
+     (isOrig?'<div style="font-size:12px;margin:2px">Original: '+esc(sel.origText||"")+" • Text empty chesthe line delete avuthundi.</div>":"");
+  }else if(sel){
+    html+='<div style="font-size:13px;margin:4px">Selected item drag chesi move cheyyi, gold corner tho size marchi, Delete tho teeseyyi.</div>';
+  }
+  wrap.innerHTML=html;
+  ocrEditDraw();bindOcrEditPointer();
+}
+let ocrEditDrag=null; // re-render ayina drag povaddu
+function bindOcrEditPointer(){
+  const c=$("ocredit-canvas");if(!c)return;
+  let drag=ocrEditDrag;
+  const setDrag=v=>{drag=v;ocrEditDrag=v;};
+  const pos=e=>{const r=c.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))];};
+  const hit=(p,x,y)=>{
+    for(let i=p.objects.length-1;i>=0;i--){const o=p.objects[i];
+      if(x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)return i;}
+    return -1;
+  };
+  c.addEventListener("pointerdown",e=>{
+    const p=ocrEditPage();if(!p)return;
+    e.preventDefault();try{c.setPointerCapture(e.pointerId);}catch(err){}
+    const[x,y]=pos(e);
+    if(ocrEdit.tool==="cover"){
+      ocrEditPushUndo();
+      const o={type:"cover",x,y,w:0.001,h:0.001};p.objects.push(o);
+      ocrEdit.sel=p.objects.length-1;setDrag({kind:"create",o,sx:x,sy:y});ocrEditDraw();return;
+    }
+    if(ocrEdit.tool==="draw"){
+      ocrEditPushUndo();
+      const o={type:"draw",x,y,w:0.001,h:0.001,points:[[x,y]],color:"#111111",lineWidth:0.004};
+      p.objects.push(o);ocrEdit.sel=p.objects.length-1;setDrag({kind:"draw",o});ocrEditDraw();return;
+    }
+    if(ocrEdit.tool==="edittext"){
+      const li=ocrEditLineHit(p,x,y);
+      if(li>=0){ocrEditSelectLine(li);return;}
+      ocrEdit.sel=-1;ocrEdit.selLine=-1;renderOcrEdit();return;
+    }
+    const i=hit(p,x,y);ocrEdit.sel=i;
+    if(i>=0&&p.objects[i].type==="origtext"){ocrEdit.selLine=p.lines?p.lines.findIndex(L=>L.id===p.objects[i].lineId):-1;renderOcrEdit();return;}
+    if(i<0&&(ocrEdit.tool==="select")){
+      const li=ocrEditLineHit(p,x,y);
+      if(li>=0){ocrEditSelectLine(li);return;}
+    }
+    if(i>=0){
+      const o=p.objects[i];
+      const nearHandle=Math.abs(x-(o.x+o.w))<0.045&&Math.abs(y-(o.y+o.h))<0.045;
+      ocrEditPushUndo();
+      setDrag({kind:nearHandle?"resize":"move",o,dx:x-o.x,dy:y-o.y});
+    }
+    renderOcrEdit();
+  });
+  c.addEventListener("pointermove",e=>{
+    drag=ocrEditDrag;
+    if(!drag){
+      // Yellow/gold dot (selected item corner) meeda cursor velthe pointer select
+      const p=ocrEditPage();if(!p)return;
+      const[hx,hy]=pos(e);const sel=p.objects[ocrEdit.sel];
+      const nearGold=sel&&Math.abs(hx-(sel.x+sel.w))<0.045&&Math.abs(hy-(sel.y+sel.h))<0.045;
+      if(nearGold||hit(p,hx,hy)>=0||ocrEditLineHit(p,hx,hy)>=0)c.style.cursor="pointer";
+      else c.style.cursor=(ocrEdit.tool==="cover"||ocrEdit.tool==="draw")?"crosshair":"default";
+      return;
+    }
+    c.style.cursor="grabbing";e.preventDefault();
+    const[x,y]=pos(e),o=drag.o;
+    if(drag.kind==="create"){
+      o.x=Math.min(drag.sx,x);o.y=Math.min(drag.sy,y);
+      o.w=Math.max(0.001,Math.abs(x-drag.sx));o.h=Math.max(0.001,Math.abs(y-drag.sy));
+    }else if(drag.kind==="draw"){
+      o.points.push([x,y]);
+      const xs=o.points.map(pt=>pt[0]),ys=o.points.map(pt=>pt[1]);
+      o.x=Math.min(...xs);o.y=Math.min(...ys);
+      o.w=Math.max(0.001,Math.max(...xs)-o.x);o.h=Math.max(0.001,Math.max(...ys)-o.y);
+    }else if(drag.kind==="resize"){
+      o.w=Math.max(0.02,Math.min(1-o.x,x-o.x));o.h=Math.max(0.015,Math.min(1-o.y,y-o.y));
+      if(o.type==="text")o.size=Math.max(0.012,Math.min(0.09,o.h*0.55));
+    }else{
+      o.x=Math.min(1-o.w,Math.max(0,x-drag.dx));o.y=Math.min(1-o.h,Math.max(0,y-drag.dy));
+      if(o.type==="draw"&&drag.last){
+        const mx=o.x-drag.last[0],my=o.y-drag.last[1];
+        o.points=o.points.map(pt=>[pt[0]+mx,pt[1]+my]);
+      }
+      drag.last=[o.x,o.y];
+    }
+    ocrEditDraw();
+  });
+  const end=()=>{if(ocrEditDrag){setDrag(null);c.style.cursor="pointer";renderOcrEdit();}};
+  c.addEventListener("pointerup",end);c.addEventListener("pointercancel",end);
 }
 async function convertOcrEditor(){
   const files=[...queues.OCR_EDITOR];
   if(!files.length){statusEl.textContent="Choose File first for PDF OCR Editor (PDF or image)";return false;}
   statusEl.textContent="OCR library loading... (first time internet kavali)";
   const Tesseract=await loadTesseract(); // before charging: CDN fail = no charge
+  ocrEdit.locked=true; // edit chesina preview queue change ki povaddu
+  try{
   for(const file of files){
     const isPdf=/\.pdf$/i.test(file.name)||file.type==="application/pdf";
     let text="";
-    if(isPdf){
+    if(ocrEdit.file===file&&ocrEdit.pages.length){
+      // Preview lo edit chesina document eh OCR chestundi.
+      const pageTexts=[];
+      for(let i=0;i<ocrEdit.pages.length;i++)
+        pageTexts.push("--- Page "+(i+1)+" ---\n"+await ocrCanvasText(Tesseract,ocrEditComposite(ocrEdit.pages[i]),file.name+" page "+(i+1)+"/"+ocrEdit.pages.length));
+      text=pageTexts.join("\n\n").trim();
+    }else if(isPdf){
       const data=await file.arrayBuffer();
       let pdf;
       try{pdf=await pdfjsLib.getDocument({data}).promise;}
@@ -1840,22 +2967,70 @@ async function convertOcrEditor(){
     const box=$("opt-ocreditor-text");
     box.value=(box.value.trim()?box.value.trim()+"\n\n":"")+"--- "+file.name+" ---\n"+text;
     box.focus();
-    statusEl.textContent=file.name+": OCR ready. Text edit chesi TXT/DOC/PDF download cheyyi.";
+    if(ocrEdit.file===file)ocrEdit.ocrDone=true;
+    statusEl.textContent=file.name+": OCR ready. Preview / text edit chesi PDF, JPEG, Word download cheyyi.";
     queues.OCR_EDITOR=queues.OCR_EDITOR.filter(x=>x!==file);renderLists();
   }
+  }finally{ocrEdit.locked=false;renderOcrEdit();}
   return true;
 }
 async function downloadOcrEditor(kind,boxId){
+  const isMain=!boxId||boxId==="opt-ocreditor-text";
   const box=$(boxId||"opt-ocreditor-text");const text=box?box.value.trim():"";
-  if(!text){statusEl.textContent="Mundu OCR convert cheyyi buddie, text raledu.";return;}
-  previewMode="OCR_EDITOR";
-  if(kind==="txt"){await downloadBlob(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}),"ocr-edited.txt");return;}
-  if(kind==="doc"){
-    const html="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>OCR Edited Text</title><style>body{font-family:Calibri,Arial;font-size:12pt;line-height:1.5}</style></head><body><p>"+
-      esc(text).replace(/\n/g,"<br>")+"</p></body></html>";
-    await downloadBlob(new Blob(["\ufeff"+html],{type:"application/msword"}),"ocr-edited.doc");return;
+  const editedPages=isMain?ocrEdit.pages:[];
+  if(isMain&&editedPages.length&&kind!=="txt"&&!ocrEdit.ocrDone){
+    statusEl.textContent="Mundu Convert PDF OCR Editor cheyyi buddie, tarvata edited document download cheyyi.";return;
   }
-  // PDF: render edited text on A4 canvas pages (Telugu script preserved as image text)
+  if(!text&&!editedPages.length){statusEl.textContent="Mundu OCR convert cheyyi buddie, text raledu.";return;}
+  previewMode="OCR_EDITOR";
+  const base=ocrEdit.file?baseName(ocrEdit.file.name):"ocr-edited";
+  if(kind==="txt"){await downloadBlob(new Blob([text+"\n"],{type:"text/plain;charset=utf-8"}),base+"_ocr-edited.txt");return;}
+  if(editedPages.length&&kind==="jpeg"){
+    for(let i=0;i<editedPages.length;i++){
+      const blob=await canvasJpegBlob(ocrEditComposite(editedPages[i]),0.95);
+      await downloadBlob(blob,base+"_edited"+(editedPages.length>1?"_page"+(i+1):"")+".jpg");
+    }
+    statusEl.textContent="Edited JPEG download ayindi buddie.";return;
+  }
+  if(editedPages.length&&kind==="pdf"){
+    const pages=[];
+    for(const page of editedPages){
+      const c=ocrEditComposite(page),blob=await canvasJpegBlob(c,0.95);
+      pages.push({jpeg:new Uint8Array(await blob.arrayBuffer()),width:c.width,height:c.height,margin:0});
+    }
+    await downloadBlob(new Blob([buildImagesPdf(pages)],{type:"application/pdf"}),base+"_edited.pdf");
+    statusEl.textContent="Edited PDF download ayindi buddie.";return;
+  }
+  if(kind==="doc"){
+    let body="";
+    if(editedPages.length){
+      for(let i=0;i<editedPages.length;i++){
+        const c=ocrEditComposite(editedPages[i]);
+        body+="<h2>Page "+(i+1)+"</h2><p><img src=\""+c.toDataURL("image/jpeg",0.9)+"\" style=\"max-width:100%\"></p>";
+      }
+    }
+    const editedLines=[];
+    editedPages.forEach((pg,pi)=>pg.objects.filter(o=>o.type==="origtext"&&o.dirty)
+      .forEach(o=>editedLines.push("<p dir='auto' style=\"font-family:"+esc(o.family||"Arial")+
+        ";font-size:"+(+(o.sizePt||12)).toFixed(1)+"pt;font-weight:"+(o.weight||400)+
+        ";font-style:"+(o.italic?"italic":"normal")+";color:"+esc(o.color||"#111111")+"\">Page "+(pi+1)+": "+esc(o.text)+"</p>")));
+    if(editedLines.length)body+="<h2>Edited Original Text</h2>"+editedLines.join("");
+    if(text)body+="<h2>OCR Text (Edited)</h2><p dir='auto'>"+esc(text).replace(/\n/g,"<br>")+"</p>";
+    const html="<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>OCR Edited Document</title><style>body{font-family:Calibri,Arial,'Nirmala UI','Gautami','Tunga','Latha','Kartika','Segoe UI','Microsoft YaHei','Yu Gothic','Malgun Gothic','Noto Sans';font-size:12pt;line-height:1.5}img{max-width:100%}</style></head><body>"+body+"</body></html>";
+    await downloadBlob(new Blob(["\ufeff"+html],{type:"application/msword"}),base+"_edited.doc");
+    statusEl.textContent="Edited Word download ayindi buddie.";return;
+  }
+  if(kind==="jpeg"){
+    // Edited preview lekapothe OCR text ni JPEG page ga istundi.
+    const W=1240,H=1754,margin=90,lineH=48;
+    const c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,W,H);
+    x.fillStyle="#111";x.font="34px Arial";x.textBaseline="top";
+    ocrEditWrapText(x,text,W-margin*2).slice(0,Math.floor((H-margin*2)/lineH))
+      .forEach((ln,i)=>x.fillText(ln,margin,margin+i*lineH));
+    await downloadBlob(await canvasJpegBlob(c,0.95),base+"_ocr-edited.jpg");return;
+  }
+  // PDF fallback: render edited text on A4 canvas pages (Telugu preserved)
   const pages=[];const W=1240,H=1754,margin=90,lineH=48,maxW=W-margin*2;
   const measure=document.createElement("canvas").getContext("2d");
   measure.font="34px Arial";
@@ -1878,7 +3053,7 @@ async function downloadOcrEditor(kind,boxId){
     const blob=await canvasJpegBlob(c,0.95);
     pages.push({jpeg:new Uint8Array(await blob.arrayBuffer()),width:W,height:H,pageW:595.28,pageH:841.89,margin:0});
   }
-  await downloadBlob(new Blob([buildImagesPdf(pages)],{type:"application/pdf"}),"ocr-edited.pdf");
+  await downloadBlob(new Blob([buildImagesPdf(pages)],{type:"application/pdf"}),base+"_ocr-edited.pdf");
 }
 async function convertPan(){
   const files=[...queues.PAN];
@@ -3578,10 +4753,10 @@ function cpRenderA4Editor(side,box,st){
     btn("⟳ Rotate Right",`cpLayoutRotate('${side}',90)`)+
     btn("✂ Crop Corners",`cpSetView('${side}','crop')`)+`</div>`+
     `<div style="padding:14px;background:#444;border-radius:10px">`+
-    `<div id="cp-a4-sheet-${side}" style="position:relative;width:100%;max-width:${portrait?"560px":"100%"};margin:0 auto;aspect-ratio:${portrait?"210/297":"297/210"};background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none">`+
+    `<div id="cp-a4-sheet-${side}" style="position:relative;width:100%;max-width:${portrait?"560px":"100%"};margin:0 auto;aspect-ratio:${portrait?"210/297":"297/210"};background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5);touch-action:none;cursor:move;user-select:none;-webkit-user-select:none">`+
     `<canvas id="cp-a4-canvas-${side}" width="${portrait?700:990}" height="${portrait?990:700}" style="position:absolute;inset:0;width:100%;height:100%;display:block"></canvas>`+
-    L.quad.map((p,i)=>`<div data-a4corner="${i}" title="Corner individual ga any direction drag cheyyi" style="position:absolute;left:calc(${p.x*100}% - 15px);top:calc(${p.y*100}% - 15px);width:30px;height:30px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:grab;touch-action:none;z-index:6;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
-    L.quad.map((p,i)=>{const q=L.quad[(i+1)%4];return `<div data-a4side="${i}" title="Side individual ga any direction drag cheyyi" style="position:absolute;left:calc(${(p.x+q.x)/2*100}% - 12px);top:calc(${(p.y+q.y)/2*100}% - 12px);width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:grab;touch-action:none;z-index:5"></div>`;}).join("")+
+    L.quad.map((p,i)=>`<div data-a4corner="${i}" title="Corner individual ga any direction drag cheyyi" style="position:absolute;left:calc(${p.x*100}% - 15px);top:calc(${p.y*100}% - 15px);width:30px;height:30px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:pointer;touch-action:none;z-index:6;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
+    L.quad.map((p,i)=>{const q=L.quad[(i+1)%4];return `<div data-a4side="${i}" title="Side individual ga any direction drag cheyyi" style="position:absolute;left:calc(${(p.x+q.x)/2*100}% - 12px);top:calc(${(p.y+q.y)/2*100}% - 12px);width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:pointer;touch-action:none;z-index:5"></div>`;}).join("")+
     `</div></div>`+
     `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
     `<label style="font-size:13px;font-weight:bold">Fine angle</label>`+
@@ -3617,6 +4792,9 @@ function cpRenderA4Editor(side,box,st){
     const pt=ptFrac(e);
     if(!cEl&&!sEl&&!inQuad(pt))return;
     e.preventDefault();
+    if(cEl)cEl.classList.add("dragging-handle");
+    if(sEl)sEl.classList.add("dragging-handle");
+    sheet.style.cursor="grabbing";
     drag={kind:cEl?"corner":(sEl?"side":"move"),
           idx:cEl?+cEl.dataset.a4corner:(sEl?+sEl.dataset.a4side:-1),
           start:pt,quad:L.quad.map(p=>({x:p.x,y:p.y}))};
@@ -3644,7 +4822,8 @@ function cpRenderA4Editor(side,box,st){
     cpLayoutClamp(st);
     cpUpdateLayoutDom(side);
   });
-  const end=()=>{drag=null;};
+  const end=()=>{drag=null;sheet.style.cursor="move";
+    sheet.querySelectorAll(".dragging-handle").forEach(el=>el.classList.remove("dragging-handle"));};
   sheet.addEventListener("pointerup",end);
   sheet.addEventListener("pointercancel",end);
 }
@@ -3664,12 +4843,12 @@ function renderCardPhotoPreview(side){
   const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
   const mids=[0,1,2,3].map(i=>mid(st.quad[i],st.quad[(i+1)%4]));
   box.innerHTML=
-    `<div class="cp-wrap" style="position:relative;width:100%;touch-action:none;user-select:none;-webkit-user-select:none">`+
+    `<div class="cp-wrap" style="position:relative;width:100%;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none">`+
     `<img src="${imgSrc}" alt="${side} card photo" draggable="false" style="width:100%;height:auto;display:block;border-radius:8px;pointer-events:none">`+
     `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">`+
     `<polygon class="cp-poly" points="${pts}" fill="rgba(255,193,7,0.15)" stroke="#ffc107" stroke-width="0.7" vector-effect="non-scaling-stroke"/></svg>`+
-    mids.map((p,i)=>`<div data-edge="${i}" title="Edge drag" style="position:absolute;left:calc(${p.x*100}% - 11px);top:calc(${p.y*100}% - 11px);width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:grab;touch-action:none;z-index:3"></div>`).join("")+
-    st.quad.map((p,i)=>`<div data-corner="${i}" style="position:absolute;left:calc(${p.x*100}% - 17px);top:calc(${p.y*100}% - 17px);width:34px;height:34px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:grab;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
+    mids.map((p,i)=>`<div data-edge="${i}" title="Edge drag" style="position:absolute;left:calc(${p.x*100}% - 11px);top:calc(${p.y*100}% - 11px);width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #ffc107;box-sizing:border-box;cursor:pointer;touch-action:none;z-index:3"></div>`).join("")+
+    st.quad.map((p,i)=>`<div data-corner="${i}" style="position:absolute;left:calc(${p.x*100}% - 17px);top:calc(${p.y*100}% - 17px);width:34px;height:34px;border-radius:50%;background:#ffc107;border:3px solid #000;box-sizing:border-box;cursor:pointer;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#000">${i+1}</div>`).join("")+
     `<div class="cp-mag" style="display:none;position:absolute;width:112px;height:112px;border-radius:50%;border:3px solid #ffc107;box-shadow:0 4px 18px rgba(0,0,0,.55);background-repeat:no-repeat;pointer-events:none;z-index:6;background-color:#fff"></div>`+
     `</div>`+
     `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0">`+
@@ -3734,6 +4913,9 @@ function renderCardPhotoPreview(side){
       drag={kind:"corner",idx:best};
       st.quad[best]={x:pt.x,y:pt.y};
     }
+    const activeHandle=drag.kind==="corner"?handles[drag.idx]:edgeHandles[drag.idx];
+    if(activeHandle)activeHandle.classList.add("dragging-handle");
+    wrap.style.cursor="grabbing";
     try{wrap.setPointerCapture(e.pointerId);}catch(err){}
     updateDom();
     showMag(drag.kind==="corner"?st.quad[drag.idx]:pt);
@@ -3752,7 +4934,8 @@ function renderCardPhotoPreview(side){
     updateDom();
     showMag(drag.kind==="corner"?st.quad[drag.idx]:pt);
   });
-  const endDrag=()=>{drag=null;mag.style.display="none";};
+  const endDrag=()=>{drag=null;mag.style.display="none";wrap.style.cursor="pointer";
+    wrap.querySelectorAll(".dragging-handle").forEach(el=>el.classList.remove("dragging-handle"));};
   wrap.addEventListener("pointerup",endDrag);
   wrap.addEventListener("pointercancel",endDrag);
 }
@@ -4432,7 +5615,7 @@ async function convertCardPhoto(mode){
       let canvas=imageToCanvas(loaded,3500);
       const rot=(cardPhoto.ocr.rot||0)+(cardPhoto.ocr.fine||0);
       if(rot)canvas=cpRotateCanvas(canvas,rot);
-      text=await ocrBestText(Tesseract,canvas,file.name);
+      text=await ocrBestText(Tesseract,canvas,file.name,ocrSelectedLangs("opt-cardphoto-ocr-lang"));
     }finally{URL.revokeObjectURL(loaded.url);}
     if(!text)throw new Error(file.name+": text kanipinchaledu. Clear photo try cheyyi. Points deduct avvaledu.");
     await chargeOne("CARDPHOTO"); // 1 point, only after OCR succeeded
