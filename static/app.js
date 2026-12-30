@@ -1063,12 +1063,12 @@ async function convertPdfToDocument(){
   return true;
 }
 // DL A4 PDF (29 Dec 2026): front left / back right side-by-side on one
-// portrait A4 page, PVC card size (1011x641 @300dpi) with cut border,
+// portrait A4 page, 86x54mm print size (1016x638 on A4 canvas), 2mm gap with cut border,
 // same layout as Senior/CGHS/EHS/PM-JAY A4. Front/back JPGs alage untayi.
 async function dlSideBySideA4Pdf(cards){
   const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
   const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-  const cw=1011,ch=641,gap=140,cy=300;
+  const cw=1016,ch=638,gap=24 /* 86x54mm print, 2mm gap @A4 2480px */,cy=300;
   const shown=cards.slice(0,2);
   const cx=(2480-(shown.length>1?cw*2+gap:cw))/2;
   ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
@@ -4038,7 +4038,7 @@ async function convertAadhaar(){
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
     // Front/back side by side at PVC size with clear white gap for print/cut.
-    const cw=1011,ch=641,gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,cy,cw,ch);
     ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
@@ -4103,7 +4103,7 @@ async function convertSenior(){
     mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=641,gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,cy,cw,ch);
     ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
@@ -4156,7 +4156,7 @@ async function convertCghs(){
     mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=638,gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,cy,cw,ch);
     ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
@@ -4319,7 +4319,7 @@ async function convertEhs(){
     mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,cy,cw,ch);
     ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
@@ -4455,7 +4455,7 @@ async function convertPmjay(){
     mx.drawImage(frontCard,0,0);mx.drawImage(backCard,W+gapSide,0);
     const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
     const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-    const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+    const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
     ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
     ax.drawImage(frontCard,cx,cy,cw,ch);
     ax.drawImage(backCard,cx+cw+gapA4,cy,cw,ch);
@@ -6034,7 +6034,7 @@ async function convertCardPhoto(mode){
   const W=1600,H=1008;
   const a4=document.createElement("canvas");a4.width=2480;a4.height=3508;
   const ax=a4.getContext("2d");ax.fillStyle="white";ax.fillRect(0,0,2480,3508);
-  const cw=1011,ch=Math.round(cw*H/W),gapA4=140,cx=(2480-cw*2-gapA4)/2,cy=300;
+  const cw=1016,ch=638,gapA4=24 /* 86x54mm print, 2mm gap */,cx=(2480-cw*2-gapA4)/2,cy=300;
   ax.imageSmoothingEnabled=true;ax.imageSmoothingQuality="high";
   ax.drawImage(cards["fb-front"],cx,cy,cw,ch);
   ax.drawImage(cards["fb-back"],cx+cw+gapA4,cy,cw,ch);
