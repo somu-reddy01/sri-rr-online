@@ -9,13 +9,14 @@ import base64, binascii, hashlib, hmac, json, os, re, secrets, sqlite3, struct, 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 from urllib.parse import urlparse
+from retailer_backup import build_xlsx, fetch_retailers, ist_now as backup_ist_now
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(BASE, "static")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE, "data.db"))
 PORT = int(os.environ.get("PORT", "8000"))
 SESSION_DAYS = 30
-MODES = {"DL", "RCAUTO", "RC", "RC2", "RC3", "RC4", "ABHA", "VOTER", "IMG_TEXT", "IMG_PDF", "PDF_DOC",
+MODES = {"DL", "RCAUTO", "RC", "RC2", "RC3", "RC4", "ABHA", "VOTER", "PDF_TEXT", "IMG_PDF", "PDF_DOC",
          "PASSPORT", "RESIZE", "PDF_COMPRESS", "PDF_MERGE", "PDF_SPLIT", "PAN",
          "AADHAAR", "SENIOR", "CGHS", "EHS", "PMJAY", "CARDPHOTO", "IMG_COMPRESS", "PDF_PAGES", "PDF_CROP", "IMG_FORMAT", "OCR_EDITOR", "QR"}  # AGE is free, never charged
 
@@ -151,12 +152,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_bytes(self, data, ctype):
+    def send_bytes(self, data, ctype, headers=None):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers(); self.wfile.write(data)
 
     def read_json(self, limit=100_000):
@@ -240,6 +243,16 @@ class Handler(BaseHTTPRequestHandler):
             if user:
                 rows = con.execute("SELECT * FROM users WHERE role='retailer' ORDER BY id").fetchall()
                 self.send_json({"retailers": [public_user(r) for r in rows]})
+            con.close(); return
+        if path == "/api/admin/retailers-backup.xlsx":
+            con = db(); user = self.require(con, "admin")
+            if user:
+                now = backup_ist_now()
+                data = build_xlsx(fetch_retailers(DB_PATH), now)
+                fname = now.strftime("retailers-points-%Y-%m-%d-%H%M.xlsx")
+                self.send_bytes(data,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    {"Content-Disposition": f'attachment; filename="{fname}"'})
             con.close(); return
         if path == "/api/admin/transactions":
             con = db(); user = self.require(con, "admin")
