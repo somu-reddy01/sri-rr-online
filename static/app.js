@@ -3724,19 +3724,19 @@ function fitWrapText(x,text,px,py,maxW,maxH,baseSize){
 const AADHAAR_LANGS={
   te:{font:"'Noto Sans Telugu',Arial",front:"భారత ప్రభుత్వం",
     back:"భారత విశిష్ట గుర్తింపు ప్రాధికార సంస్థ",
-    foot:["నా ","ఆధార్,"," నా గుర్తింపు"],mob:"Mob: ",
+    foot:["నా ","ఆధార్,"," నా గుర్తింపు"],mob:"Mob: ",dob:"పుట్టిన తేదీ",
     red:["आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन",
          "प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।"],
     redFont:"'Noto Sans Devanagari',Arial"},
   kn:{font:"'Noto Sans Kannada',Arial",front:"ಭಾರತ ಸರ್ಕಾರ",
     back:"ಭಾರತೀಯ ವಿಶಿಷ್ಟ ಗುರುತು ಪ್ರಾಧಿಕಾರ",
-    foot:["ನನ್ನ ","ಆಧಾರ್,"," ನನ್ನ ಗುರುತು"],mob:"Mobile: ",
+    foot:["ನನ್ನ ","ಆಧಾರ್,"," ನನ್ನ ಗುರುತು"],mob:"Mobile: ",dob:"ಹುಟ್ಟಿದ ದಿನಾಂಕ",
     red:["ಆಧಾರ್ ಗುರುತಿನ ಪುರಾವೆಯಾಗಿದೆ, ಪೌರತ್ವ ಅಥವಾ ಜನ್ಮ ದಿನಾಂಕದ ಪುರಾವೆ ಅಲ್ಲ. ಇದನ್ನು",
          "ಆನ್‌ಲೈನ್ ದೃಢೀಕರಣ ಅಥವಾ QR ಕೋಡ್ / ಆಫ್‌ಲೈನ್ XML ಸ್ಕ್ಯಾನಿಂಗ್‌ನೊಂದಿಗೆ ಮಾತ್ರ ಬಳಸಬೇಕು."],
     redFont:"'Noto Sans Kannada',Arial"},
   hi:{font:"'Noto Sans Devanagari',Arial",front:"भारत सरकार",
     back:"भारतीय विशिष्ट पहचान प्राधिकरण",
-    foot:["मेरा ","आधार,"," मेरी पहचान"],mob:"Mob: ",
+    foot:["मेरा ","आधार,"," मेरी पहचान"],mob:"Mob: ",dob:"जन्म तिथि",
     red:["आधार पहचान का प्रमाण है, नागरिकता या जन्मतिथि का नहीं । इसका उपयोग सत्यापन (ऑनलाइन",
          "प्रमाणीकरण, या क्यूआर कोड/ ऑफ़लाइन एक्सएमएल की स्कैनिंग) के साथ किया जाना चाहिए ।"],
     redFont:"'Noto Sans Devanagari',Arial"},
@@ -4021,6 +4021,44 @@ async function aadhaarData(pdf){
   const tc=await page.getTextContent();
   return aadhaarParse(tc.items.map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]})));
 }
+function aadhaarRegionalNameCrop(front){
+  // Some e-Aadhaar PDFs (A4 variant) carry a broken regional-font text
+  // layer: the name extracts as a fragment (e.g. last syllables only)
+  // although the printed card shows the full name. Crop the printed
+  // regional name line itself from the front card (first dark-text row
+  // band right of the photo, below the header) so the full name shows.
+  try{
+    const sx=front.width/1199,sy=front.height/710;
+    const x0=Math.round(470*sx),x1=Math.round(1120*sx);
+    const y0=Math.round(145*sy),y1=Math.round(265*sy);
+    const W=x1-x0,H=y1-y0;
+    const im=front.getContext("2d").getImageData(x0,y0,W,H),px=im.data;
+    const dark=(i,j)=>{const k=(j*W+i)*4;return px[k]+px[k+1]+px[k+2]<620;};
+    const rowDark=new Array(H).fill(0);
+    for(let j=0;j<H;j++){let n=0;for(let i=0;i<W;i++)if(dark(i,j))n++;rowDark[j]=n;}
+    const minDark=Math.max(2,3*sx);
+    let top=-1,bottom=-1,gap=0;
+    for(let j=0;j<H;j++){
+      if(rowDark[j]>minDark){if(top<0)top=j;bottom=j;gap=0;}
+      else if(top>=0){gap++;if(gap>7*sy)break;}
+    }
+    if(top<0)return null;
+    const hRef=(bottom-top)/sy;
+    if(hRef<10||hRef>55)return null;
+    let left=W,right=-1;
+    for(let i=0;i<W;i++)for(let j=top;j<=bottom;j++)
+      if(dark(i,j)){if(i<left)left=i;if(i>right)right=i;break;}
+    if(right<0||(right-left)/sx<15)return null;
+    const padX=Math.round(4*sx),padY=Math.round(3*sy);
+    const cx0=Math.max(0,left-padX),cx1=Math.min(W,right+padX);
+    const cy0=Math.max(0,top-padY),cy1=Math.min(H,bottom+padY);
+    const el=document.createElement("canvas");
+    el.width=cx1-cx0;el.height=cy1-cy0;
+    const ex=el.getContext("2d");ex.fillStyle="#fff";ex.fillRect(0,0,el.width,el.height);
+    ex.drawImage(front,x0+cx0,y0+cy0,el.width,el.height,0,0,el.width,el.height);
+    return aadhaarEnhance(el);
+  }catch(e){return null;}
+}
 function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   // Coordinates measured pixel-close from Mana Seva 1600x1005 output.
   // Source element fractions measured on e-Aadhaar front crop (1199x710 ref).
@@ -4058,10 +4096,18 @@ function aadhaarTemplateFront(front,back,d,W,H,showPhone){
   x.fillStyle="#0a0a0a";x.font=(25*s)+"px Arial";x.textBaseline="top";
   x.fillText(d.aadhaar,1362*s,500*s);
   const tx=458*s;
-  drawFitText(x,d.nameReg,tx+6*s,264*s,620*s,(46*s)+"px "+L.font);
+  // Fragment regional name (broken text layer): paste the printed name
+  // line cropped from the front card instead of the fragment text.
+  const nameImg=(d.nameReg||"").replace(/\s/g,"").length<5
+    ?aadhaarRegionalNameCrop(front):null;
+  if(nameImg){
+    const nh=54*s,nw=Math.min(620*s,nh*nameImg.width/nameImg.height);
+    pasteMultiply(x,nameImg,tx+6*s,262*s,nw,nh);
+    pasteMultiply(x,nameImg,tx+6*s,262*s,nw,nh);
+  }else drawFitText(x,d.nameReg,tx+6*s,264*s,620*s,(46*s)+"px "+L.font);
   drawFitText(x,d.nameEn,tx,340*s,606*s,(42*s)+"px Arial");
   x.fillStyle="#0a0a0a";x.font=(46*s)+"px "+L.font;
-  const dobTe=(d.dobLabel||"పుట్టిన తేదీ")+"/";
+  const dobTe=((d.dobLabel||"").replace(/\s/g,"").length>=4?d.dobLabel:(L.dob||"పుట్టిన తేదీ"))+"/";
   x.fillText(dobTe,tx+6*s,398*s);
   const dobW=x.measureText(dobTe).width;
   x.font=(42*s)+"px Arial";
