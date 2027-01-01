@@ -3933,6 +3933,18 @@ function aadhaarParse(items){
       }
     }
   }
+  // A regional name parsed as only a fragment (e.g. last syllables) means
+  // the name line above DOB was split/wrapped: recover the fuller regional
+  // name from the letter block ("To" + regional name) if it is longer.
+  if(nameReg.replace(/\s/g,"").length<5){
+    const ti2=lines.findIndex(l=>l.text==="To");
+    if(ti2>=0){
+      const cand=lines.slice(ti2+1,ti2+6)
+        .filter(l=>Math.abs(l.x-lines[ti2].x)<30&&isReg(l.text))
+        .map(l=>cleanReg(l.text)).sort((a,b)=>b.length-a.length)[0];
+      if(cand&&cand.length>nameReg.length)nameReg=cand;
+    }
+  }
   // Last fallback: longest caps line, excluding address keywords/right column.
   if(!nameEn){
     nameEn=lines.filter(l=>l.x<250&&/^[A-Z][A-Z .']+$/.test(l.text)&&
@@ -4141,6 +4153,48 @@ function aadhaarTemplateBack(back,d,W,H){
   x.textAlign="left";
   return roundedCard(c);
 }
+
+function aadhaarDetectCards(c){
+  // Card position is NOT fixed by page fraction: Letter-page e-Aadhaar
+  // (samples) puts cards at y .715-.93, but A4-page e-Aadhaar puts them
+  // higher, so fixed crops cut the header/photo and pulled address/QR
+  // into the emblem/logo crops. Detect the back card from its green
+  // header brush instead (ref card 1199x710: green brush x225-837,
+  // y93-127, identical geometry across languages), derive both card
+  // rectangles from it, and fall back to the old fixed fractions only
+  // if detection fails validation.
+  try{
+    const W=c.width,H=c.height,step=Math.max(1,Math.round(W/850));
+    const d=c.getContext("2d").getImageData(0,0,W,H).data;
+    const isGreen=(x,y)=>{const k=(y*W+x)*4,r=d[k],g=d[k+1],b=d[k+2];
+      return g>140&&r<215&&g>r+20;};
+    const yLo=Math.round(H*0.50),yHi=Math.round(H*0.88);
+    let peakY=-1,peakN=0;const rowN=new Map();
+    for(let y=yLo;y<yHi;y+=step){
+      let n=0;for(let x=Math.round(W/2);x<W;x+=step)if(isGreen(x,y))n++;
+      rowN.set(y,n);if(n>peakN){peakN=n;peakY=y;}
+    }
+    if(peakY<0||peakN<(W/step)*0.08)return null;
+    let gy0=peakY,gy1=peakY;
+    while(gy0-step>=yLo&&(rowN.get(gy0-step)||0)>peakN*0.5)gy0-=step;
+    while(gy1+step<yHi&&(rowN.get(gy1+step)||0)>peakN*0.5)gy1+=step;
+    let gx0=W,gx1=-1;
+    for(let y=gy0;y<=gy1;y+=step)
+      for(let x=Math.round(W/2);x<W;x+=step)if(isGreen(x,y)){
+        if(x<gx0)gx0=x;if(x>gx1)gx1=x;}
+    if(gx1<0)return null;
+    const cardW=(gx1-gx0+step)/((837-225)/1199);
+    const cardH=cardW*710/1199;
+    const backX=gx0-(225/1199)*cardW;
+    const cardY=gy0-(93/710)*cardH;
+    const frontX=backX-cardW*1.02; // card + 2% gap (measured on samples)
+    if(cardW<W*0.34||cardW>W*0.56)return null;
+    if(frontX<-W*0.02||backX+cardW>W*1.02)return null;
+    if(cardY<H*0.45||cardY+cardH>H*0.99)return null;
+    return{front:[frontX,cardY,frontX+cardW,cardY+cardH],
+           back:[backX,cardY,backX+cardW,cardY+cardH]};
+  }catch(e){return null;}
+}
 async function convertAadhaar(){
   const files=[...queues.AADHAAR];
   if(!files.length){statusEl.textContent="Choose File first for Aadhaar PVC";return false;}
@@ -4158,8 +4212,11 @@ async function convertAadhaar(){
     try{pdf=await pdfjsLib.getDocument(pw?{data,password:pw}:{data}).promise;}
     catch(e){throw new Error(file.name+": password wrong / PDF open avvaledu. Correct password enter cheyyi. Points deduct avvaledu.");}
     const c=await renderPage(pdf,1,SCALE);
-    let front=cropCanvas(c,c.width*0.025,c.height*0.715,c.width*0.495,c.height*0.93);
-    let back=cropCanvas(c,c.width*0.505,c.height*0.715,c.width*0.975,c.height*0.93);
+    const det=aadhaarDetectCards(c);
+    let front=det?cropCanvas(c,...det.front)
+      :cropCanvas(c,c.width*0.025,c.height*0.715,c.width*0.495,c.height*0.93);
+    let back=det?cropCanvas(c,...det.back)
+      :cropCanvas(c,c.width*0.505,c.height*0.715,c.width*0.975,c.height*0.93);
     let frontCard,backCard;
     const d=await aadhaarData(pdf); // mobile number auto-taken from PDF itself
     const mobile=d.mobile;
