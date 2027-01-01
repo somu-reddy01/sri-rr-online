@@ -334,6 +334,8 @@ function removeCardPhoto(side){
   statusEl.textContent=cpSlotLabel(side)+" photo remove chesanu buddie.";
 }
 function clearConverter(mode){
+  if(typeof pdfPrevCloseFull==="function")pdfPrevCloseFull();
+  if(typeof ocrEditCloseFull==="function")ocrEditCloseFull();
   if(busy){statusEl.textContent="Conversion jarugutundi buddie, ayyaka Clear cheyyi.";return;}
   if(queues[mode])queues[mode]=[];
   const box=$("preview-"+mode);
@@ -1287,13 +1289,13 @@ function extraControls(m){
     `<label style="font-size:14px;font-weight:bold">Background / Signature</label><select id="opt-resize-whiten" ${inp}><option value="no" selected>Original background</option><option value="yes">White background (signature)</option><option value="blue">Blue ball-pen sharp thin + Transparent PNG + White (signature)</option><option value="remove_sig">Remove background — Transparent PNG (signature, original colour)</option><option value="remove_photo">Remove background — Transparent PNG (photo / image)</option></select>`+
     `<input id="opt-resize-w" type="number" placeholder="Width" ${num}><input id="opt-resize-h" type="number" placeholder="Height" ${num}><input id="opt-resize-kb" type="number" placeholder="Max KB" ${num}>`;
   if(m==="PDF_COMPRESS")return `<select id="opt-pdfcompress-q" ${inp}><option value="medium">Medium size (best)</option><option value="high">High clarity</option><option value="small">Smallest size</option></select>`;
-  if(m==="PDF_MERGE")return `<div id="pdfprev-PDF_MERGE"></div><div style="font-size:12px;margin:2px">Files add cheyyi: page preview vastundi, andulo pages select / order ↑↓ / rotate ⟳ chesi Convert cheyyi. First time internet kavali.</div>`;
+  if(m==="PDF_MERGE")return `<div id="pdfprev-PDF_MERGE"></div><div style="font-size:12px;margin:2px">Files add cheyyi: page preview vastundi, preview meeda click chesthe full page open avuthundi, andulo edit chesi Convert cheyyi. First time internet kavali.</div>`;
   if(m==="PDF_SPLIT")return `<div id="pdfprev-PDF_SPLIT"></div><select id="opt-pdfsplit-type" ${inp}><option value="pdf">Separate PDF per page</option><option value="jpg">JPG image per page</option></select>`;
   if(m==="AADHAAR")return `<span class="pw-wrap" style="width:90%;margin:4px auto"><input id="opt-aadhaar-pw" type="password" placeholder="PDF password (CAPS + numbers, e.g. ABCD1990)" autocapitalize="characters" autocomplete="off" oninput="aadhaarPwInput(this)" style="width:100%;text-transform:uppercase"><button type="button" class="pw-toggle" onclick="togglePw('opt-aadhaar-pw',this)">👁 Show</button></span><br>`+
     `<label style="font-size:14px;font-weight:bold">Show Phone No.</label><select id="opt-aadhaar-showphone" ${inp}><option value="yes" selected>Yes</option><option value="no">No</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Design Type</label><select id="opt-aadhaar-design" ${inp}><option value="new" selected>New Design</option><option value="old">Old Design</option></select>`+
     `<label style="font-size:14px;font-weight:bold">Card Quality</label><select id="opt-aadhaar-quality" ${inp}><option value="normal">Normal</option><option value="good" selected>Good (Recommended)</option><option value="high">High (HD)</option><option value="super">Super (Ultra HD)</option></select>`;
-  if(m==="PDF_CROP")return `<div id="pdfprev-PDF_CROP"></div><div style="font-size:12px;margin:2px">PDF add cheyyi: page preview vastundi, pages select chesi pedda preview lo crop area drag/resize cheyyi. First time internet kavali.</div>`;
+  if(m==="PDF_CROP")return `<div id="pdfprev-PDF_CROP"></div><div style="font-size:12px;margin:2px">PDF add cheyyi: page preview meeda click chesthe full page open avuthundi, andulo crop area drag/resize cheyyi. First time internet kavali.</div>`;
   if(m==="PDF_PAGES")return `<div id="pdfprev-PDF_PAGES"></div><select id="opt-pdfpages-action" ${inp}><option value="rotate90">Rotate 90°</option><option value="rotate180">Rotate 180°</option><option value="rotate270">Rotate 270°</option><option value="delete">Delete pages</option></select>`+
     `<input id="opt-pdfpages-pages" placeholder="Pages e.g. 1,3-5 (rotate ki blank = all pages)" ${inp}>`+
     `<div style="font-size:12px;margin:2px">Delete ki page numbers ivvandi. First time internet kavali.</div>`;
@@ -2229,7 +2231,7 @@ function renderPdfPreview(mode){
   const st=pdfPrevState(mode);if(!st.items.length)return;
   const sel=st.items.filter(i=>i.selected).length;
   const btn=(label,fn)=>`<button type="button" class="choose" style="padding:5px 9px;font-size:13px" onclick="${fn}">${label}</button>`;
-  let html='<div style="font-weight:bold;margin:8px 2px 4px">📄 Page Preview — options ikkade select cheyyi</div>'+
+  let html='<div style="font-weight:bold;margin:8px 2px 4px">📄 Page Preview — preview meeda click chesthe full page open avuthundi, andulo edit cheyyi</div>'+
    '<div style="font-size:13px;margin:2px">'+sel+" / "+st.items.length+" pages selected"+
    (mode==="PDF_MERGE"?" • ↑↓ order marchi, ⟳ rotate cheyyi":mode==="PDF_SPLIT"?" • kavalsina pages select cheyyi, ↑↓ order, ⟳ rotate":
     mode==="PDF_PAGES"?" • pages select chesi ⟳ rotate / delete cheyyi, ↑↓ order marchachu":
@@ -2238,9 +2240,9 @@ function renderPdfPreview(mode){
    '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0">';
   st.items.forEach((it,i)=>{
     html+=`<div style="width:104px;border:2px solid ${it.selected?"#d4af37":"#888"};border-radius:10px;padding:5px;opacity:${it.selected?1:0.45}">`+
-     `<div style="height:118px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;border-radius:6px;cursor:pointer" onclick="pdfPrevPick('${mode}',${i})" title="Crop preview ki ee page">`+
+     `<div style="height:118px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff;border-radius:6px;cursor:pointer" onclick="pdfPrevOpenFull('${mode}',${i})" title="Full page edit ki click cheyyi">`+
      `<img src="${it.thumb}" style="max-width:96px;max-height:114px;transform:rotate(${it.rot}deg)" alt="page ${it.page}"></div>`+
-     `<label style="font-size:12px;font-weight:bold;display:block;margin:4px 0;word-break:break-all"><input type="checkbox" ${it.selected?"checked":""} onchange="pdfPrevToggle('${mode}',${i},this.checked)"> ${pdfPrevEsc(it.file.name)}<br>Page ${it.page}${it.rot?" • "+it.rot+"°":""}</label>`+
+     `<div style="font-size:11px;font-weight:bold;text-align:center;margin-top:3px">⛶ Full Page Edit</div><label style="font-size:12px;font-weight:bold;display:block;margin:4px 0;word-break:break-all"><input type="checkbox" ${it.selected?"checked":""} onchange="pdfPrevToggle('${mode}',${i},this.checked)"> ${pdfPrevEsc(it.file.name)}<br>Page ${it.page}${it.rot?" • "+it.rot+"°":""}</label>`+
      `<div>${btn("↑",`pdfPrevMove('${mode}',${i},-1)`)}${btn("↓",`pdfPrevMove('${mode}',${i},1)`)}${btn("⟳",`pdfPrevRotate('${mode}',${i})`)}</div></div>`;
   });
   html+="</div>";
@@ -2257,14 +2259,16 @@ function renderPdfPreview(mode){
   wrap.innerHTML=html;
   if(mode==="PDF_CROP")bindPdfCropDrag(mode);
 }
-function bindPdfCropDrag(mode){
-  const stage=$("pdfcrop-stage"),box=$("pdfcrop-box"),handle=$("pdfcrop-handle");
+function bindPdfCropDrag(mode,suffix){
+  suffix=suffix||"";
+  const stage=$("pdfcrop-stage"+suffix),box=$("pdfcrop-box"+suffix),handle=$("pdfcrop-handle"+suffix);
   if(!stage||!box)return;const st=pdfPrevState(mode);let drag=null;
   const frac=e=>{const r=stage.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};};
   const clamp=v=>Math.max(0,Math.min(1,v));
   const update=()=>{const cr=st.crop;cr.w=Math.max(0.05,Math.min(cr.w,1-cr.x));cr.h=Math.max(0.05,Math.min(cr.h,1-cr.y));
     cr.x=Math.max(0,Math.min(cr.x,1-cr.w));cr.y=Math.max(0,Math.min(cr.y,1-cr.h));
-    box.style.left=cr.x*100+"%";box.style.top=cr.y*100+"%";box.style.width=cr.w*100+"%";box.style.height=cr.h*100+"%";};
+    box.style.left=cr.x*100+"%";box.style.top=cr.y*100+"%";box.style.width=cr.w*100+"%";box.style.height=cr.h*100+"%";
+    for(const sfx of ["","-full"]){const b2=$("pdfcrop-box"+sfx);if(b2&&b2!==box){b2.style.left=cr.x*100+"%";b2.style.top=cr.y*100+"%";b2.style.width=cr.w*100+"%";b2.style.height=cr.h*100+"%";}}};
   box.addEventListener("pointerdown",e=>{e.preventDefault();const p=frac(e);
     drag={type:e.target===handle?"resize":"move",sx:p.x,sy:p.y,crop:{...st.crop}};
     if(handle)handle.classList.add("dragging-handle");
@@ -2288,6 +2292,142 @@ function pdfPrevMove(mode,i,d){const st=pdfPrevState(mode),j=i+d;
 function pdfPrevRotate(mode,i){const st=pdfPrevState(mode);if(st.items[i])st.items[i].rot=(st.items[i].rot+90)%360;renderPdfPreview(mode);}
 function pdfPrevPick(mode,i){pdfPrevState(mode).cropIdx=i;if(mode==="PDF_CROP")renderPdfPreview(mode);}
 function pdfPrevCropReset(mode){pdfPrevState(mode).crop={x:0.08,y:0.08,w:0.84,h:0.84};renderPdfPreview(mode);}
+
+function pdfPrevRotateDir(mode,i,d){const st=pdfPrevState(mode);if(st.items[i])st.items[i].rot=((st.items[i].rot+d)%360+360)%360;renderPdfPreview(mode);pdfPrevRenderFull();}
+function pdfPrevDeletePage(mode,i){
+  const st=pdfPrevState(mode);
+  if(st.items.length<=1){statusEl.textContent="Anni pages delete cheyyalemu buddie, kammanisam 1 page undali.";return;}
+  st.items.splice(i,1);
+  if(st.cropIdx>=st.items.length)st.cropIdx=st.items.length-1;
+  if(pdfFull.idx>=st.items.length)pdfFull.idx=st.items.length-1;
+  renderPdfPreview(mode);pdfPrevRenderFull();
+  statusEl.textContent="Page delete chesanu buddie — output lo ee page radu.";
+}
+// ---- PDF preview full-page edit: thumbnail click -> full page, edit ikkade ----
+// Same state (pdfPrev items/crop) eh edit avuthundi, anduke thumbnail preview
+// ki and final conversion ki changes automatic ga reflect avuthayi.
+const pdfFull={mode:null,idx:0};
+function pdfFullTheme(){
+  const light=document.documentElement.getAttribute("data-theme")==="light";
+  return light?{bg:"rgba(23,32,51,.72)",panel:"#ffffff",text:"#172033",muted:"#475569",border:"#93c5fd"}
+              :{bg:"rgba(0,0,0,.82)",panel:"#1a1a1a",text:"#fff8e6",muted:"#e8d9a8",border:"#c9a227"};
+}
+function pdfPrevOpenFull(mode,i){
+  const st=pdfPrevState(mode);if(!st.items[i])return;
+  pdfFull.mode=mode;pdfFull.idx=i;st.cropIdx=i;
+  let ov=$("pdf-full-overlay");
+  if(!ov){ov=document.createElement("div");ov.id="pdf-full-overlay";document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov)pdfPrevCloseFull();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")pdfPrevCloseFull();});}
+  ov.style.cssText="position:fixed;inset:0;z-index:9999;overflow:auto;padding:10px;box-sizing:border-box;background:"+pdfFullTheme().bg;
+  ov.style.display="block";document.body.style.overflow="hidden";
+  pdfPrevRenderFull();pdfPrevLoadFullImage(mode,i);
+}
+function pdfPrevCloseFull(){
+  const ov=$("pdf-full-overlay");if(ov)ov.style.display="none";
+  document.body.style.overflow="";
+  if(pdfFull.mode)renderPdfPreview(pdfFull.mode);
+  pdfFull.mode=null;
+}
+async function pdfPrevLoadFullImage(mode,i){
+  const st=pdfPrevState(mode),it=st.items[i];if(!it||it.full)return;
+  try{
+    const data=new Uint8Array(await it.file.arrayBuffer());
+    const pdf=await pdfjsLib.getDocument({data}).promise;
+    const page=await pdf.getPage(it.page);
+    const vp0=page.getViewport({scale:1});
+    const scale=Math.min(2.2,1100/Math.max(vp0.width,vp0.height));
+    const vp=page.getViewport({scale});
+    const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+    const x=c.getContext("2d");x.fillStyle="white";x.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:x,viewport:vp}).promise;
+    try{await pdf.destroy();}catch(e){}
+    it.full=c.toDataURL("image/jpeg",0.88);
+    if(pdfFull.mode===mode&&pdfFull.idx===i)pdfPrevRenderFull();
+  }catch(e){/* thumb eh full page lo kanipistundi, edit pani chestundi */}
+}
+function pdfPrevFullNav(d){
+  const st=pdfPrevState(pdfFull.mode);const j=pdfFull.idx+d;
+  if(j<0||j>=st.items.length)return;
+  pdfFull.idx=j;st.cropIdx=j;pdfPrevRenderFull();pdfPrevLoadFullImage(pdfFull.mode,j);
+}
+function pdfPrevFullToggle(on){
+  const st=pdfPrevState(pdfFull.mode),it=st.items[pdfFull.idx];
+  if(it)it.selected=!!on;renderPdfPreview(pdfFull.mode);pdfPrevRenderFull();
+}
+function pdfPrevFullMove(d){
+  pdfPrevMove(pdfFull.mode,pdfFull.idx,d);
+  const st=pdfPrevState(pdfFull.mode),j=pdfFull.idx+d;
+  if(j>=0&&j<st.items.length)pdfFull.idx=j;
+  pdfPrevRenderFull();
+}
+function pdfPrevRenderFull(){
+  const ov=$("pdf-full-overlay");if(!ov||!pdfFull.mode)return;
+  const mode=pdfFull.mode,st=pdfPrevState(mode),it=st.items[pdfFull.idx];
+  if(!it){pdfPrevCloseFull();return;}
+  const t=pdfFullTheme();
+  const btn=(label,fn,active)=>`<button type="button" class="choose" style="padding:9px 13px;font-size:15px;min-height:44px;${active?"outline:3px solid #d4af37;":""}" onclick="${fn}">${label}</button>`;
+  const src=it.full||it.thumb;
+  let stage;
+  if(mode==="PDF_CROP"){
+    const cr=st.crop;
+    stage=`<div id="pdfcrop-stage-full" style="position:relative;width:min(96vw,760px);margin:8px auto;background:#fff;border:2px solid ${t.border};border-radius:10px;overflow:hidden;touch-action:none">`+
+     `<img src="${src}" draggable="false" style="width:100%;display:block;transform:rotate(${it.rot}deg)">`+
+     `<div id="pdfcrop-box-full" style="position:absolute;left:${cr.x*100}%;top:${cr.y*100}%;width:${cr.w*100}%;height:${cr.h*100}%;border:3px solid #d4af37;box-shadow:0 0 0 999px rgba(0,0,0,.38);box-sizing:border-box;cursor:move">`+
+     `<div id="pdfcrop-handle-full" style="position:absolute;right:-15px;bottom:-15px;width:30px;height:30px;border-radius:50%;background:#d4af37;border:2px solid #000;cursor:pointer"></div></div></div>`+
+     `<div style="text-align:center">${btn("Crop Reset",`pdfPrevCropReset('${mode}');pdfPrevRenderFull()`)}</div>`;
+  }else{
+    stage=`<div style="text-align:center;overflow:auto;padding:14px 4px"><img src="${src}" alt="Page ${it.page}" style="max-width:min(96vw,760px);max-height:calc(100vh - 250px);background:#fff;border:2px solid ${t.border};border-radius:10px;transform:rotate(${it.rot}deg)"></div>`;
+  }
+  ov.innerHTML=`<div style="max-width:840px;margin:0 auto;background:${t.panel};color:${t.text};border:2px solid ${t.border};border-radius:16px;padding:12px;box-sizing:border-box">`+
+   `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">`+
+   `<div style="font-weight:900;font-size:18px">⛶ Full Page Edit — ${pdfPrevEsc(it.file.name)}<br><span style="font-size:14px;color:${t.muted}">Page ${it.page} • ${pdfFull.idx+1} / ${st.items.length}${it.rot?" • "+it.rot+"°":""} • ${it.selected?"Selected ✓":"Not selected"}</span></div>`+
+   btn("✕ Close","pdfPrevCloseFull()")+"</div>"+
+   `<div style="font-size:13px;color:${t.muted};margin:6px 2px">Ikkada chesina edit thumbnail preview ki, final output ki kuda alage vastundi buddie.</div>`+
+   `<div style="text-align:center">`+
+   btn("◀ Prev","pdfPrevFullNav(-1)")+btn("Next ▶","pdfPrevFullNav(1)")+
+   btn("⟲ Rotate Left",`pdfPrevRotateDir('${mode}',${pdfFull.idx},-90)`)+
+   btn("⟳ Rotate Right",`pdfPrevRotateDir('${mode}',${pdfFull.idx},90)`)+
+   `<label style="font-size:15px;font-weight:bold;display:inline-block;padding:8px"><input type="checkbox" ${it.selected?"checked":""} onchange="pdfPrevFullToggle(this.checked)" style="width:20px;height:20px;vertical-align:middle"> Select ee page</label>`+
+   btn("↑ Order",`pdfPrevFullMove(-1)`)+btn("↓ Order",`pdfPrevFullMove(1)`)+
+   (mode==="PDF_PAGES"?btn("🗑 Delete ee page",`pdfPrevDeletePage('${mode}',${pdfFull.idx})`):"")+
+   `</div>`+stage+
+   `<div style="text-align:center">${btn("✕ Close — thumbnails ki vellu","pdfPrevCloseFull()")}</div></div>`;
+  if(mode==="PDF_CROP")bindPdfCropDrag(mode,"-full");
+}
+// ---- PDF OCR Editor full-page edit: editor wrap eh modal loki move avuthundi ----
+// Same editor state/tools, anduke original-text/scan-text/add/draw anni pani chestayi.
+let ocrFullHome=null;
+function ocrEditOpenFull(){
+  const wrap=$("ocredit-wrap");if(!wrap||!ocrEdit.pages.length)return;
+  let ov=$("ocr-full-overlay");
+  if(!ov){ov=document.createElement("div");ov.id="ocr-full-overlay";document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov)ocrEditCloseFull();});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")ocrEditCloseFull();});}
+  const t=pdfFullTheme();
+  ov.style.cssText="position:fixed;inset:0;z-index:9999;overflow:auto;padding:10px;box-sizing:border-box;background:"+t.bg;
+  ov.innerHTML=`<div style="max-width:900px;margin:0 auto;background:${t.panel};color:${t.text};border:2px solid ${t.border};border-radius:16px;padding:12px;box-sizing:border-box">`+
+   `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">`+
+   `<div style="font-weight:900;font-size:18px">⛶ Full Page Edit — PDF OCR Editor</div>`+
+   `<button type="button" class="choose" style="padding:9px 13px;font-size:15px;min-height:44px" onclick="ocrEditCloseFull()">✕ Close</button></div>`+
+   `<div id="ocr-full-slot"></div>`+
+   `<div style="text-align:center"><button type="button" class="choose" style="padding:9px 13px;font-size:15px;min-height:44px" onclick="ocrEditCloseFull()">✕ Close — preview ki vellu</button></div></div>`;
+  ocrFullHome={parent:wrap.parentNode,next:wrap.nextSibling};
+  $("ocr-full-slot").appendChild(wrap);
+  ov.style.display="block";document.body.style.overflow="hidden";
+  const c=$("ocredit-canvas");if(c)c.style.maxWidth="min(96vw,820px)";
+}
+function ocrEditCloseFull(){
+  const ov=$("ocr-full-overlay");if(!ov||ov.style.display==="none")return;
+  const wrap=$("ocredit-wrap");
+  if(wrap&&ocrFullHome&&ocrFullHome.parent){
+    if(ocrFullHome.next&&ocrFullHome.next.parentNode===ocrFullHome.parent)ocrFullHome.parent.insertBefore(wrap,ocrFullHome.next);
+    else ocrFullHome.parent.appendChild(wrap);
+    const c=$("ocredit-canvas");if(c)c.style.maxWidth="560px";
+  }
+  ocrFullHome=null;ov.style.display="none";document.body.style.overflow="";
+}
+
 function pdfPrevSelected(mode,files){
   const st=pdfPrevState(mode);
   if(st.sig!==pdfPrevSig(files)||!st.items.length)return null;
@@ -3073,7 +3213,7 @@ function renderOcrEdit(){
    btn("⬜ White Cover","ocrEditSetTool('cover')",ocrEdit.tool==="cover")+
    btn("🖊 Draw","ocrEditSetTool('draw')",ocrEdit.tool==="draw")+
    `<label class="choose" style="display:inline-block;padding:6px 10px;font-size:13px;cursor:pointer">🖼 Add Image<input type="file" accept="image/*" style="display:none" onchange="ocrEditAddImage(this)"></label>`+
-   btn("↩ Undo","ocrEditUndo()")+btn("🗑 Delete","ocrEditDelete()")+"</div>"+
+   btn("↩ Undo","ocrEditUndo()")+btn("🗑 Delete","ocrEditDelete()")+btn("⛶ Full Page Edit","ocrEditOpenFull()")+"</div>"+
    '<div style="font-size:12px;margin:4px">'+((p.lines&&p.lines.length&&p.ocrLines)?
      "🔍 Scanned / image text OCR tho detect chesanu buddie — blue box line click chesi kindha edit cheyyi. Size/colour/position/bold original nunchi estimate, font closest matching (scan lo exact font file undadu). Language marchithe paina OCR Language select chesi malli Scan cheyyi.":
      (p.lines&&p.lines.length)?
@@ -3085,7 +3225,8 @@ function renderOcrEdit(){
       ocrEdit.pages.map((_,i)=>btn(String(i+1),"ocrEditSetPage("+i+")",i===ocrEdit.idx)).join("")+
       btn("Next ▶","ocrEditSetPage("+(ocrEdit.idx+1)+")")+"</div>";
   }
-  html+='<canvas id="ocredit-canvas" style="width:100%;max-width:560px;display:block;margin:8px auto;background:#fff;border:1px solid #888;border-radius:8px;touch-action:none;cursor:crosshair"></canvas>';
+  html+='<div style="font-size:12px;margin:2px">⛶ Full Page Edit click chesthe preview full page open avuthundi, andulo edit cheyyi. Canvas double-click chesina kuda open avuthundi.</div>';
+  html+='<canvas id="ocredit-canvas" ondblclick="ocrEditOpenFull()" style="width:100%;max-width:${typeof ocrFullHome!=="undefined"&&ocrFullHome?"min(96vw,820px)":"560px"};display:block;margin:8px auto;background:#fff;border:1px solid #888;border-radius:8px;touch-action:none;cursor:crosshair"></canvas>';
   if(sel&&(sel.type==="text"||sel.type==="origtext")){
     const isOrig=sel.type==="origtext";
     const styleLabel=(sel.weight>=900?"Black":sel.weight>=800?"Extra Bold":sel.weight>=700?"Bold":
